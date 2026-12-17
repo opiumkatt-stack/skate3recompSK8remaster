@@ -42,7 +42,9 @@ The renderer now has a separate experimental cvar, `skate3_native_render_scene_w
 - The new toggle defaults to **off**. This preserves existing visuals until the effect is validated in a real game scene.
 - The existing environment-cube reflection remains the fallback for misses and off-screen content.
 
-This is an integration switch, not a claim that reflection artifacts have already been eliminated. The C++ changes still require compilation and in-game comparison on Direct3D 12 and Vulkan.
+This is an integration switch, not a claim that reflection artifacts have already been eliminated. The dedicated switch captures the `water.flowing*` material family; the ocean surface and baked ocean horizon use different shader families and stay on their existing reflection path. The C++ changes still require compilation and in-game comparison on Direct3D 12 and Vulkan.
+
+The Python source-contract tests now check that the water toggle remains opt-in and that the water-only path does not accidentally enable reflective glass or schedule the ocean/horizon families. These checks are source-level regression guards, not a substitute for compiling the C++ renderer or judging the image in-game.
 
 ## Development phases
 
