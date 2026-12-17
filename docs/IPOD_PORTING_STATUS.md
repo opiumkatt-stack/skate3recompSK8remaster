@@ -20,6 +20,8 @@ The public fork [dekp23/skate3recomp-customplayer](https://github.com/dekp23/ska
 
 The source fork describes the XMA slot/segment fingerprinting and playlist clock in `tools/skate3_music_import/README.md`. Its runtime integration depends on a custom ReXGlue SDK hook/decoder branch, not just the standalone player library.
 
+The current SK8 Remaster SDK submodule exposes its normal XMA decoder and basic channel-conversion APIs, but the custom-player fork documents additional interfaces such as an XMA frame filter, stream decoder, and in-game file decoder. Those interfaces are not present in the current SDK's public audio headers inspected for this port. A compatible SDK-level implementation or clean backport is therefore part of the work; changing the submodule pointer alone is not a safe integration.
+
 ## Compatibility finding
 
 The custom-player branch and this repository share history, but they have diverged:
