@@ -770,6 +770,10 @@ void Skate3BaseApp::OnCreateDialogs(rex::ui::ImGuiDrawer* drawer) {
                         "Native render debug menu", [this] {
                           ToggleNativeDebug();
                         });
+  rex::ui::RegisterBind("bind_skate3_ipod", "Ctrl+Shift+I",
+                        "Open the local SkatePod music player", [this] {
+                          ToggleIpod();
+                        });
   rex::ui::RegisterBind("bind_skate3_showcase", "Ctrl+Shift+B",
                         "Graphics build-up showcase", [] {
                           // A capture/recording tool, not a player feature:
@@ -810,6 +814,7 @@ void Skate3BaseApp::OnPostSetup() {
   if (auto* input_system = static_cast<rex::input::InputSystem*>(runtime()->input_system())) {
     input_system->SetActiveCallback([this]() {
       const bool settings_visible = simple_settings_dialog_ && simple_settings_dialog_->visible();
+      const bool ipod_visible = ipod_dialog_ && ipod_dialog_->visible();
       const bool xam_ui_active = rex::kernel::xam::xeXamIsUIActive();
       // The drone cam or benchmark owns the camera while active: keep guest
       // input off so fly keys or accidental controller motion don't steer the
@@ -818,7 +823,7 @@ void Skate3BaseApp::OnPostSetup() {
           REXCVAR_GET(skate3_native_render_scene_freecam) &&
           REXCVAR_GET(skate3_native_render_scene_freecam_capture_input);
       const bool benchmark_captures = skate3::benchmark::CameraOverrideActive();
-      return !settings_visible && !xam_ui_active && !freecam_captures &&
+      return !settings_visible && !ipod_visible && !xam_ui_active && !freecam_captures &&
              !benchmark_captures;
     });
     input_system->SetMenuChordCallback([this]() {
@@ -1030,6 +1035,19 @@ void Skate3BaseApp::ToggleNativeDebug() {
     ApplySettingsCursorMode();
     native_debug_dialog_->Show();
   }
+}
+
+void Skate3BaseApp::ToggleIpod() {
+  if (!ipod_dialog_) {
+    ipod_dialog_ = std::make_unique<skate3::IpodDialog>(imgui_drawer(), [this](bool visible) {
+      if (visible) {
+        ApplySettingsCursorMode();
+      } else {
+        ApplyGameplayCursorMode();
+      }
+    });
+  }
+  ipod_dialog_->Toggle();
 }
 
 void Skate3BaseApp::ApplySettingsCursorMode() {

@@ -326,6 +326,7 @@ set(SKATE3_COMMON_SOURCES
     src/skate3_freecam_input.cpp
     src/skate3_instance_free_defer.cpp
     src/skate3_iso_installer.cpp
+    src/skate3_ipod.cpp
     src/native/skate3_native_diagnostics.cpp
     src/native/skate3_native_entity.cpp
     src/native/skate3_native_guest_read.cpp
@@ -444,7 +445,8 @@ if(APPLE)
 endif()
 
 if(WIN32)
-    target_link_libraries(skate3 PRIVATE comdlg32 winhttp d3dcompiler gdiplus)
+    target_link_libraries(skate3 PRIVATE comdlg32 winhttp d3dcompiler gdiplus
+        mfplat mfreadwrite mfuuid ole32 shell32)
 endif()
 
 add_custom_target(skate3_stage_runtime_library

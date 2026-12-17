@@ -4,7 +4,7 @@
 
 ## Current status
 
-There is no verified public build for this fork yet. The active graphics work is still in a draft pull request and has not completed a Windows C++ build or in-game validation on both graphics APIs. The Releases page will remain empty until a build is ready to publish.
+There is no verified public build for this fork yet. The active graphics and SkatePod work is still in a draft pull request and has not completed a Windows C++ build or in-game validation on both graphics APIs. The Releases page will remain empty until a build is ready to publish.
 
 ## What a release will contain
 

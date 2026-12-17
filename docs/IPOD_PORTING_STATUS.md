@@ -4,7 +4,9 @@
 
 Add a real in-game music library for the player's iPod that can browse music from a user-selected Windows folder, show track title and artist, and provide play/pause/next/previous/playlist controls. The longer-term visual goal is to show a physical iPod in the skater's hand with a pull-out/put-away animation.
 
-This document distinguishes the existing custom-music work from the additional physical-device interaction. It does not claim either is already integrated into this branch.
+The current branch now has a clean-room local music overlay (see [SkatePod music overlay](IPOD.md)). This document distinguishes that implementation from the original custom-music work researched below and from the additional physical-device interaction; neither the game soundtrack replacement hook nor the physical device is integrated here.
+
+The local overlay is opened with Ctrl+Shift+I, scans a user-selected folder, displays track filenames, and plays WAV through SDL on desktop builds. On Windows it also tries MP3/FLAC with Media Foundation. It does not import tracks into the game's soundtrack playlist or parse embedded artist/title metadata.
 
 ## Existing implementation researched
 

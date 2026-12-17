@@ -15,6 +15,8 @@ Use the same resolution and in-game quality settings while comparing APIs. Recor
 
 The current native renderer already exposes resolution scale, MSAA, sun shadows, ambient occlusion, HDR/bloom, haze, draw distance, and experimental screen-space reflections. A practical starting point is to keep the original baked lightmaps enabled, begin with the default resolution scale and MSAA, then lower resolution scale or MSAA if GPU time is too high. Enable experimental reflections only after checking the scene for artifacts.
 
+The F12 **Image quality** panel now has Performance, Balanced, Quality, and Max/photo presets. These change existing native renderer cvars live and use the same values on AMD and NVIDIA hardware. Max/photo temporarily saves and restores the previous quality values; the other presets intentionally set a concrete starting point for their tier. Compare Direct3D 12 and Vulkan on the same scene if a driver behaves differently.
+
 There is no DLSS or FSR integration in this fork. Vendor-specific AI upscaling and frame generation are not implied by the API selector.
 
 ## Optional user-local asset replacements
@@ -30,7 +32,7 @@ The renderer can optionally replace decoded 2D game textures with user-created B
 
 Texture files are limited to 8192 pixels per dimension and 64 MiB of decoded RGBA data. Model replacements are matched by a content key computed from the original mesh buffers; keys may change if the game changes that mesh. Use keys from the current build's log. These checks deliberately limit the first model path to compatible replacements; it does not change collision or add larger bounds.
 
-The local loader does not convert the ReSkate `.cas`/`.toc` map package or install an upscaled pack during ISO extraction. The supplied Skate 3 Improved package is documented in [the local package inspection](ASSET_PACKAGE_1.2.3_INSPECTION.md). The current setup extracts the user's ISO locally; no extracted assets are placed in this repository.
+The local loader does not convert the ReSkate `.cas`/`.toc` map package or install an upscaled pack during ISO extraction. The supplied Skate 3 Improved package is documented in [the local package inspection](ASSET_PACKAGE_1.2.3_INSPECTION.md). The current setup extracts the user's ISO locally; no extracted assets are placed in this repository. The launcher switch enables loading replacements when a user has created a compatible local pack; it does not generate one.
 
 ## Lighting and ray tracing status
 

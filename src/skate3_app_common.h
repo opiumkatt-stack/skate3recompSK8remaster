@@ -15,6 +15,7 @@
 
 #include "skate3_benchmark.h"
 #include "skate3_native_debug_dialog.h"
+#include "skate3_ipod.h"
 
 namespace rex::ui {
 class ImGuiDrawer;
@@ -42,6 +43,7 @@ class Skate3BaseApp : public rex::ReXApp {
   void InstallDlcPackages();
   void ToggleSimpleSettings();
   void ToggleNativeDebug();
+  void ToggleIpod();
   void ApplySettingsCursorMode();
   void ApplyGameplayCursorMode();
   void RestartGame();
@@ -62,6 +64,7 @@ class Skate3BaseApp : public rex::ReXApp {
   std::string settings_load_note_;
   std::unique_ptr<rex::ui::SimpleSettingsDialog> simple_settings_dialog_;
   std::unique_ptr<skate3::NativeDebugDialog> native_debug_dialog_;
+  std::unique_ptr<skate3::IpodDialog> ipod_dialog_;
   std::unique_ptr<skate3::RenderModeIndicator> render_mode_indicator_;
   std::unique_ptr<skate3::benchmark::BenchmarkHudOverlay> benchmark_hud_overlay_;
   bool recipe_overlay_installed_ = false;

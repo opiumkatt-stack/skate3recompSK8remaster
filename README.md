@@ -41,6 +41,8 @@ Notes:
 
 The Recomp Launcher also offers a Windows Graphics API choice and an optional local graphics-overrides switch. Both AMD Radeon and NVIDIA GeForce cards can use Direct3D 12 or Vulkan. Start with Direct3D 12; compare Vulkan if you encounter a driver-specific issue or want to check frame times. The [graphics and local asset guide](docs/GRAPHICS_PROFILES.md) explains the override folder and current renderer limits.
 
+Press **Ctrl+Shift+I** in game to open the local SkatePod music overlay. It plays WAV on all desktop builds; Windows also tries MP3 and FLAC through the installed Windows Media Foundation decoders. The [SkatePod guide](docs/IPOD.md) has setup details. This is a screen overlay; the skater hand model and pull-out animation are not implemented.
+
 ### Linux
 
 1. Download Skate3Recomp-Linux.zip from the [GitHub Releases page](https://github.com/opiumkatt-stack/skate3recompSK8remaster/releases) when a verified build is available.
@@ -107,6 +109,7 @@ The builds include an experimental true ultrawide mode: the native renderer draw
 - PlayStation (DualShock/DualSense), Switch and most generic controllers are supported through the SDL controller backend: set Settings > Controls > Controller Backend to SDL and restart the game. Steam Input through XInput also works. On Linux and macOS the SDL backend is always used, so these controllers work out of the box.
 - Keyboard controls can be enabled in the game settings menu.
 - Press Escape on keyboard or (RB + Start) on the controller to open the game settings menu. The chord can be changed in Settings > Controls.
+- Press Ctrl+Shift+I to open the local SkatePod music overlay; F12 opens native renderer controls.
 
 ### Keyboard Keybinds
 
