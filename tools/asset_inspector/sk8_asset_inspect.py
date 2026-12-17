@@ -35,6 +35,8 @@ SIGNATURES = (
 
 EXTENSION_HINTS = {
     ".pak": "PAK container (format not confirmed)",
+    ".cas": "CAS archive candidate (opaque; format not confirmed)",
+    ".toc": "TOC table candidate (opaque; schema not confirmed)",
     ".uasset": "Unreal asset package candidate (opaque)",
     ".umap": "Unreal map package candidate (opaque)",
     ".fbx": "FBX model candidate (header not confirmed)",

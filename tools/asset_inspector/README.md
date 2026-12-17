@@ -15,7 +15,7 @@ python tools/asset_inspector/sk8_asset_inspect.py "C:\path\to\extracted_assets" 
 
 - Lists paths, file extensions, sizes and conservative format guesses.
 - Detects common texture/model signatures (DDS, PNG, JPEG, GLB, FBX, KTX, audio).
-- Marks opaque packages such as .pak, .uasset and .umap as candidates only.
+- Marks opaque packages such as .pak, .cas, .toc, .uasset and .umap as candidates only.
 - Can scan a ZIP or extracted directory.
 - Reads only the first 4 KiB of each file for format detection.
 - Never extracts files, writes into the archive, or modifies the source directory.

@@ -31,6 +31,16 @@ class AssetInspectorTests(unittest.TestCase):
             "PAK container (format not confirmed)",
         )
 
+    def test_reports_cas_and_toc_as_opaque_candidates(self) -> None:
+        self.assertEqual(
+            detect_format("archive.cas", b"unknown"),
+            "CAS archive candidate (opaque; format not confirmed)",
+        )
+        self.assertEqual(
+            detect_format("level.toc", b"unknown"),
+            "TOC table candidate (opaque; schema not confirmed)",
+        )
+
     def test_scans_zip_without_extracting(self) -> None:
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
