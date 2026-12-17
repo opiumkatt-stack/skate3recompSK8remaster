@@ -75,6 +75,15 @@ REXCVAR_DEFINE_BOOL(skate3_native_render_scene_lightmaps, true, "Skate 3",
                     "sun/shadow/AO structure), and the texture payload revalidation "
                     "re-decodes pages that were captured before composition.")
     .lifecycle(rex::cvar::Lifecycle::kHotReload);
+REXCVAR_DEFINE_BOOL(skate3_native_render_scene_asset_overrides, false, "Skate 3",
+                    "Load optional user-local BMP texture and compatible OBJ rigid-world "
+                    "mesh replacements from the SK8 Remaster mods folder. Off by "
+                    "default; source game files are never modified.")
+    .lifecycle(rex::cvar::Lifecycle::kHotReload);
+REXCVAR_DEFINE_STRING(skate3_native_render_scene_override_root, "", "Skate 3",
+                      "Optional root folder for local graphics overrides. Empty uses "
+                      "<application folder>/mods/sk8remaster.")
+    .lifecycle(rex::cvar::Lifecycle::kHotReload);
 REXCVAR_DEFINE_DOUBLE(skate3_menu_blur_sigma, 9.0, "Skate 3",
                       "Settings-menu backdrop gaussian sigma, in 1080p pixels (matches "
                       "the menu design's blur radius; scales with output "

@@ -393,7 +393,7 @@ set(SKATE3_NATIVE_SHADER_SOURCES
 )
 # Shared .hlsli headers, inlined into the embedded sources by
 # EmbedShaders.cmake: the embed must rerun when any of them changes.
-file(GLOB SKATE3_NATIVE_SHADER_INCLUDES
+file(GLOB SKATE3_NATIVE_SHADER_INCLUDES CONFIGURE_DEPENDS
     ${CMAKE_CURRENT_SOURCE_DIR}/src/native/shaders/*.hlsli)
 set(SKATE3_NATIVE_SHADER_HEADER
     ${CMAKE_CURRENT_BINARY_DIR}/include/skate3_native_shaders.h)

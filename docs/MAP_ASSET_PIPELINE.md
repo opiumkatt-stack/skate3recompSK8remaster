@@ -27,6 +27,8 @@ The archive contains 123 files (about 1.2 GiB uncompressed): two `.cas` containe
 
 The manifest has no license field. The archive also includes original Skate 3-derived game content, so its CAS/TOC data and preview art must stay out of this public repository. This inventory does not establish that the binary containers can be converted to Skate 3 Recomp formats. A format-specific, rights-cleared extraction/conversion path is still required before any map model can be upgraded.
 
+The renderer now has an optional user-local OBJ replacement path for a narrow class of rigid world meshes. It is not a ReSkate `.cas`/`.toc` importer and does not convert the supplied map package. See [graphics profiles and local overrides](GRAPHICS_PROFILES.md) for the current restrictions and file layout.
+
 See [ASSET_PACKAGE_1.2.3_INSPECTION.md](ASSET_PACKAGE_1.2.3_INSPECTION.md) for the recorded inventory and next compatibility checks. The asset inspector remains read-only and does not extract or modify the package.
 
 ## Visual upgrade goals after compatibility is established

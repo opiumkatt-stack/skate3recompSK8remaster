@@ -71,6 +71,44 @@
                     ]
                 }
             ]
+        },
+        {
+            "id": "graphics-api",
+            "label": "Graphics API (Windows)",
+            "in": "args",
+            "help": "Both AMD Radeon and NVIDIA GeForce cards can use Direct3D 12 or Vulkan. Start with Direct3D 12; switch to Vulkan if you see driver-specific problems, then compare performance on your own system.",
+            "choices": [
+                {
+                    "label": "Recommended (Direct3D 12)",
+                    "args": [
+                        "--gpu.driver=d3d12"
+                    ]
+                },
+                {
+                    "label": "Vulkan (compatibility option)",
+                    "args": [
+                        "--gpu.driver=vulkan"
+                    ]
+                }
+            ]
+        },
+        {
+            "id": "asset-overrides",
+            "label": "Optional local graphics overrides",
+            "in": "args",
+            "help": "Enables user-local BMP texture and compatible Wavefront OBJ model overrides from mods/sk8remaster. No game files are included or modified.",
+            "choices": [
+                {
+                    "label": "Off (default)",
+                    "args": []
+                },
+                {
+                    "label": "On",
+                    "args": [
+                        "--skate3_native_render_scene_asset_overrides=true"
+                    ]
+                }
+            ]
         }
     ]
 }

@@ -14,6 +14,7 @@
 #include <atomic>
 #include <algorithm>
 #include <bit>
+#include <charconv>
 #include <chrono>
 #include <cmath>
 #include <limits>
@@ -26,7 +27,9 @@
 #include <fstream>
 #include <memory>
 #include <mutex>
+#include <sstream>
 #include <thread>
+#include <tuple>
 #include <unordered_map>
 #include <unordered_set>
 
@@ -35,6 +38,7 @@
 #endif
 
 #include <rex/cvar.h>
+#include <rex/filesystem.h>
 #include <rex/graphics/native_guest_renderer.h>
 #include <rex/kernel/guest_presence.h>
 #include <rex/logging.h>
@@ -71,6 +75,8 @@ REXCVAR_DECLARE(bool, readback_resolve_half_pixel_offset);
 REXCVAR_DECLARE(bool, skate3_native_render_scene_2d);
 REXCVAR_DECLARE(bool, skate3_native_render_scene_backface_cull);
 REXCVAR_DECLARE(bool, skate3_native_render_scene_bloom);
+REXCVAR_DECLARE(bool, skate3_native_render_scene_asset_overrides);
+REXCVAR_DECLARE(std::string, skate3_native_render_scene_override_root);
 REXCVAR_DECLARE(bool, skate3_native_render_scene_boot_native);
 REXCVAR_DECLARE(bool, skate3_native_render_scene_cas_yield);
 REXCVAR_DECLARE(bool, skate3_native_render_scene_char_shadow_exact);
@@ -690,6 +696,252 @@ nrhi::Buffer* CreateUploadBuffer(
   return device->CreateBuffer(desc);  // nullptr on failure, like the old helper
 }
 
+constexpr uint32_t kUploadPlacementAlignment = 512;
+
+struct LocalOverrideImage {
+  uint32_t width = 0;
+  uint32_t height = 0;
+  uint64_t fingerprint = 0;
+  std::vector<uint8_t> rgba;
+};
+
+uint16_t ReadLe16(const uint8_t* p) {
+  return uint16_t(p[0]) | (uint16_t(p[1]) << 8);
+}
+
+uint32_t ReadLe32(const uint8_t* p) {
+  return uint32_t(p[0]) | (uint32_t(p[1]) << 8) | (uint32_t(p[2]) << 16) |
+         (uint32_t(p[3]) << 24);
+}
+
+bool ReadLocalBmp(const std::filesystem::path& path, LocalOverrideImage& image) {
+  std::error_code ec;
+  const uint64_t file_size = std::filesystem::file_size(path, ec);
+  if (ec || file_size < 54 || file_size > 128ull * 1024 * 1024) {
+    return false;
+  }
+  std::ifstream file(path, std::ios::binary);
+  if (!file) {
+    return false;
+  }
+  std::vector<uint8_t> bytes(size_t(file_size));
+  file.read(reinterpret_cast<char*>(bytes.data()), std::streamsize(bytes.size()));
+  if (!file || bytes[0] != 'B' || bytes[1] != 'M') {
+    return false;
+  }
+  const uint32_t pixel_offset = ReadLe32(bytes.data() + 10);
+  const uint32_t dib_size = ReadLe32(bytes.data() + 14);
+  const int32_t signed_width = int32_t(ReadLe32(bytes.data() + 18));
+  const int32_t signed_height = int32_t(ReadLe32(bytes.data() + 22));
+  const uint16_t planes = ReadLe16(bytes.data() + 26);
+  const uint16_t bits_per_pixel = ReadLe16(bytes.data() + 28);
+  const uint32_t compression = ReadLe32(bytes.data() + 30);
+  if (dib_size < 40 || uint64_t(14) + dib_size > file_size || signed_width <= 0 ||
+      signed_height == 0 || signed_height == std::numeric_limits<int32_t>::min() ||
+      planes != 1 ||
+      (bits_per_pixel != 24 && bits_per_pixel != 32) || compression != 0) {
+    return false;
+  }
+  const uint32_t width = uint32_t(signed_width);
+  const uint32_t height = uint32_t(signed_height < 0 ? -signed_height : signed_height);
+  const uint64_t pixel_bytes = uint64_t(width) * height * 4;
+  const uint64_t row_stride = ((uint64_t(width) * bits_per_pixel + 31) / 32) * 4;
+  if (width > 8192 || height > 8192 || pixel_bytes > 64ull * 1024 * 1024 ||
+      uint64_t(pixel_offset) + row_stride * height > file_size) {
+    return false;
+  }
+
+  image.width = width;
+  image.height = height;
+  image.rgba.resize(size_t(pixel_bytes));
+  uint64_t hash = 1469598103934665603ull;
+  hash = (hash ^ width) * 1099511628211ull;
+  hash = (hash ^ height) * 1099511628211ull;
+  for (uint32_t y = 0; y < height; ++y) {
+    const uint32_t src_y = signed_height < 0 ? y : height - 1 - y;
+    const uint8_t* src = bytes.data() + pixel_offset + size_t(src_y) * size_t(row_stride);
+    uint8_t* dst = image.rgba.data() + size_t(y) * width * 4;
+    for (uint32_t x = 0; x < width; ++x) {
+      const uint8_t* px = src + size_t(x) * (bits_per_pixel / 8);
+      dst[x * 4 + 0] = px[2];
+      dst[x * 4 + 1] = px[1];
+      dst[x * 4 + 2] = px[0];
+      dst[x * 4 + 3] = bits_per_pixel == 32 ? px[3] : 255;
+    }
+  }
+  for (uint8_t byte : image.rgba) {
+    hash = (hash ^ byte) * 1099511628211ull;
+  }
+  image.fingerprint = hash;
+  return true;
+}
+
+std::filesystem::path LocalOverrideRoot() {
+  const auto app_root = rex::filesystem::GetAppRootFolder();
+  const std::string configured = REXCVAR_GET(skate3_native_render_scene_override_root);
+  std::filesystem::path root = configured.empty()
+                                   ? app_root / "mods" / "sk8remaster"
+                                   : rex::to_path(configured);
+  if (root.is_relative()) {
+    root = app_root / root;
+  }
+  return root;
+}
+
+bool UploadLocalTextureOverride(const NativeGuestOutputRenderContext& context,
+                                const std::filesystem::path& path,
+                                uint64_t key, GuestTexture& out) {
+  LocalOverrideImage source;
+  if (!ReadLocalBmp(path, source)) {
+    static std::mutex log_mutex;
+    static std::unordered_set<uint64_t> logged;
+    bool should_log = false;
+    {
+      std::lock_guard<std::mutex> lock(log_mutex);
+      should_log = logged.size() < 32 && logged.insert(key).second;
+    }
+    if (should_log) {
+      REXLOG_WARN("native-scene: ignored invalid local BMP override {}",
+                  rex::path_to_utf8(path));
+    }
+    return false;
+  }
+
+  std::vector<std::vector<uint8_t>> mips;
+  mips.emplace_back(std::move(source.rgba));
+  uint32_t mip_width = source.width;
+  uint32_t mip_height = source.height;
+  while (mip_width > 1 || mip_height > 1) {
+    const uint32_t next_width = std::max(mip_width >> 1, 1u);
+    const uint32_t next_height = std::max(mip_height >> 1, 1u);
+    const auto& src = mips.back();
+    std::vector<uint8_t> dst(size_t(next_width) * next_height * 4);
+    for (uint32_t y = 0; y < next_height; ++y) {
+      const uint32_t y0 = std::min(y * 2, mip_height - 1);
+      const uint32_t y1 = std::min(y * 2 + 1, mip_height - 1);
+      for (uint32_t x = 0; x < next_width; ++x) {
+        const uint32_t x0 = std::min(x * 2, mip_width - 1);
+        const uint32_t x1 = std::min(x * 2 + 1, mip_width - 1);
+        for (uint32_t c = 0; c < 4; ++c) {
+          const uint32_t sum = src[(size_t(y0) * mip_width + x0) * 4 + c] +
+                               src[(size_t(y0) * mip_width + x1) * 4 + c] +
+                               src[(size_t(y1) * mip_width + x0) * 4 + c] +
+                               src[(size_t(y1) * mip_width + x1) * 4 + c];
+          dst[(size_t(y) * next_width + x) * 4 + c] = uint8_t((sum + 2) / 4);
+        }
+      }
+    }
+    mips.emplace_back(std::move(dst));
+    mip_width = next_width;
+    mip_height = next_height;
+  }
+
+  struct Plan { uint32_t offset, pitch, width, height; };
+  std::vector<Plan> plans(mips.size());
+  uint32_t upload_size = 0;
+  for (uint32_t m = 0; m < plans.size(); ++m) {
+    Plan& p = plans[m];
+    p.width = std::max(source.width >> m, 1u);
+    p.height = std::max(source.height >> m, 1u);
+    p.pitch = (p.width * 4u + nrhi::kRowPitchAlignment - 1u) &
+              ~(nrhi::kRowPitchAlignment - 1u);
+    p.offset = (upload_size + kUploadPlacementAlignment - 1u) &
+               ~(kUploadPlacementAlignment - 1u);
+    upload_size = p.offset + p.pitch * p.height;
+  }
+
+  nrhi::Device* device = context.device;
+  nrhi::TextureDesc desc;
+  desc.kind = nrhi::TextureKind::k2D;
+  desc.width = source.width;
+  desc.height = source.height;
+  desc.mip_levels = uint32_t(plans.size());
+  desc.format = nrhi::Format::kR8G8B8A8_UNORM;
+  desc.initial_state = nrhi::ResourceState::kCopyDest;
+  out.texture = device->CreateTexture(desc);
+  if (out.texture == nullptr) {
+    return false;
+  }
+  out.upload = CreateUploadBuffer(device, upload_size, nrhi::BufferBindClass::kCopySrc);
+  if (out.upload == nullptr) {
+    device->DestroyDeferred(out.texture);
+    out.texture = nullptr;
+    return false;
+  }
+  auto* mapping = static_cast<uint8_t*>(device->Map(out.upload));
+  if (mapping == nullptr) {
+    device->DestroyDeferred(out.upload);
+    device->DestroyDeferred(out.texture);
+    out.upload = nullptr;
+    out.texture = nullptr;
+    return false;
+  }
+  for (uint32_t m = 0; m < plans.size(); ++m) {
+    const Plan& p = plans[m];
+    for (uint32_t y = 0; y < p.height; ++y) {
+      std::memcpy(mapping + p.offset + size_t(y) * p.pitch,
+                  mips[m].data() + size_t(y) * p.width * 4,
+                  size_t(p.width) * 4);
+    }
+  }
+  device->Unmap(out.upload);
+
+  if (g_tex_stage_out != nullptr) {
+    StagedTexCommit& sc = *g_tex_stage_out;
+    sc.copy_format = nrhi::Format::kR8G8B8A8_UNORM;
+    sc.srv_format = nrhi::Format::kR8G8B8A8_UNORM;
+    sc.mip_count = std::min<uint32_t>(uint32_t(plans.size()), 16);
+    for (uint32_t m = 0; m < sc.mip_count; ++m) {
+      const Plan& p = plans[m];
+      sc.mips[m] = {p.offset, p.pitch, p.width, p.height};
+    }
+  } else {
+    for (uint32_t m = 0; m < plans.size(); ++m) {
+      const Plan& p = plans[m];
+      context.cmd->CopyBufferToTexture(out.texture, m, 0, out.upload, p.offset,
+                                       p.pitch, p.width, p.height, 1);
+    }
+    context.cmd->Barrier(out.texture, nrhi::ResourceState::kCopyDest,
+                         nrhi::ResourceState::kPixelShaderResource);
+    device->DestroyDeferred(out.upload);
+    out.upload = nullptr;
+    nrhi::TextureViewDesc srv;
+    srv.dimension = nrhi::ViewDimension::k2D;
+    srv.format = nrhi::Format::kR8G8B8A8_UNORM;
+    srv.swizzle[0] = nrhi::Swizzle::kX;
+    srv.swizzle[1] = nrhi::Swizzle::kY;
+    srv.swizzle[2] = nrhi::Swizzle::kZ;
+    srv.swizzle[3] = nrhi::Swizzle::kW;
+    srv.mip_levels = uint32_t(plans.size());
+    out.srv = device->CreateTextureView(out.texture, srv);
+    if (out.srv == nullptr) {
+      device->DestroyDeferred(out.texture);
+      out.texture = nullptr;
+      return false;
+    }
+    out.srv_format = srv.format;
+    out.srv_mips = srv.mip_levels;
+  }
+  out.payload_addr = 0;  // local override files do not live in guest memory
+  out.payload_size = 0;
+  out.payload_fp = source.fingerprint;
+  out.near_black = false;
+  out.valid = g_tex_stage_out == nullptr;
+  static std::mutex log_mutex;
+  static std::unordered_set<uint64_t> logged;
+  bool should_log = false;
+  {
+    std::lock_guard<std::mutex> lock(log_mutex);
+    should_log = logged.size() < 128 && logged.insert(key).second;
+  }
+  if (should_log) {
+    REXLOG_INFO("native-scene: loaded local texture override key={:016X} {} ({}x{}, {} mips)",
+                 key, rex::path_to_utf8(path), source.width, source.height,
+                 plans.size());
+  }
+  return true;
+}
+
 // ---- Dynamic-mesh buffer reuse pool ---------------------------------------
 // Cloth/ropa garments and streaming heals replace their VB/IB every commit;
 // creating and destroying upload buffers per frame churns the allocator and
@@ -745,10 +997,305 @@ uint32_t SwapU32(uint32_t v) {
 #endif
 }
 
+struct LocalOverrideVertex {
+  float position[3] = {};
+  float uv[2] = {};
+  float normal[3] = {};
+  bool authored_normal = false;
+};
+
+struct LocalOverrideModel {
+  std::vector<LocalOverrideVertex> vertices;
+  std::vector<uint16_t> indices;
+};
+
+struct ObjCornerKey {
+  int position = -1;
+  int uv = -1;
+  int normal = -1;
+  bool operator==(const ObjCornerKey& other) const {
+    return position == other.position && uv == other.uv && normal == other.normal;
+  }
+};
+
+struct ObjCornerKeyHash {
+  size_t operator()(const ObjCornerKey& key) const {
+    uint64_t h = uint64_t(uint32_t(key.position));
+    h = (h * 0x9E3779B185EBCA87ull) ^ uint32_t(key.uv + 1);
+    h = (h * 0xC2B2AE3D27D4EB4Full) ^ uint32_t(key.normal + 1);
+    return size_t(h ^ (h >> 32));
+  }
+};
+
+bool ParseObjIndex(std::string_view text, size_t count, int& index) {
+  if (text.empty()) {
+    index = -1;
+    return true;
+  }
+  int value = 0;
+  const auto [end, ec] = std::from_chars(text.data(), text.data() + text.size(), value);
+  if (ec != std::errc() || end != text.data() + text.size() || value == 0) {
+    return false;
+  }
+  const int64_t resolved = value > 0 ? int64_t(value) - 1 : int64_t(count) + value;
+  if (resolved < 0 || uint64_t(resolved) >= count) {
+    return false;
+  }
+  index = int(resolved);
+  return true;
+}
+
+bool ReadLocalObj(const std::filesystem::path& path, const DrawItem& item,
+                  LocalOverrideModel& model) {
+  std::error_code ec;
+  const uint64_t file_size = std::filesystem::file_size(path, ec);
+  if (ec || file_size == 0 || file_size > 64ull * 1024 * 1024) {
+    return false;
+  }
+  std::ifstream file(path);
+  if (!file) {
+    return false;
+  }
+  std::vector<std::array<float, 3>> positions;
+  std::vector<std::array<float, 2>> uvs;
+  std::vector<std::array<float, 3>> normals;
+  std::unordered_map<ObjCornerKey, uint32_t, ObjCornerKeyHash> vertex_map;
+  std::string line;
+  uint64_t parsed_indices = 0;
+  while (std::getline(file, line)) {
+    std::istringstream row(line);
+    std::string tag;
+    row >> tag;
+    if (tag.empty() || tag[0] == '#') {
+      continue;
+    }
+    if (tag == "v") {
+      std::array<float, 3> p{};
+      if (!(row >> p[0] >> p[1] >> p[2]) ||
+          !std::isfinite(p[0]) || !std::isfinite(p[1]) || !std::isfinite(p[2]) ||
+          positions.size() >= 65535) {
+        return false;
+      }
+      positions.push_back(p);
+    } else if (tag == "vt") {
+      std::array<float, 2> uv{};
+      if (!(row >> uv[0] >> uv[1]) || !std::isfinite(uv[0]) ||
+          !std::isfinite(uv[1]) || uvs.size() >= 1'000'000) {
+        return false;
+      }
+      // Wavefront's V origin is bottom-left; uploaded BMP row zero is top.
+      uv[1] = 1.0f - uv[1];
+      uvs.push_back(uv);
+    } else if (tag == "vn") {
+      std::array<float, 3> n{};
+      if (!(row >> n[0] >> n[1] >> n[2]) || !std::isfinite(n[0]) ||
+          !std::isfinite(n[1]) || !std::isfinite(n[2]) || normals.size() >= 1'000'000) {
+        return false;
+      }
+      normals.push_back(n);
+    } else if (tag == "f") {
+      std::array<ObjCornerKey, 3> corners{};
+      std::string token;
+      for (uint32_t c = 0; c < 3; ++c) {
+        if (!(row >> token)) {
+          return false;  // This loader accepts triangles only.
+        }
+        const size_t slash1 = token.find('/');
+        const size_t slash2 = slash1 == std::string::npos
+                                  ? std::string::npos
+                                  : token.find('/', slash1 + 1);
+        const std::string_view value(token);
+        const std::string_view p = value.substr(0, slash1);
+        const std::string_view t = slash1 == std::string::npos
+                                       ? std::string_view{}
+                                       : value.substr(slash1 + 1,
+                                                      slash2 == std::string::npos
+                                                          ? std::string::npos
+                                                          : slash2 - slash1 - 1);
+        const std::string_view n = slash2 == std::string::npos
+                                       ? std::string_view{}
+                                       : value.substr(slash2 + 1);
+        if (!ParseObjIndex(p, positions.size(), corners[c].position) ||
+            !ParseObjIndex(t, uvs.size(), corners[c].uv) ||
+            !ParseObjIndex(n, normals.size(), corners[c].normal) ||
+            corners[c].position < 0) {
+          return false;
+        }
+      }
+      if (row >> token || parsed_indices + 3 > 4'000'000) {
+        return false;  // Reject quads/ngons rather than silently changing topology.
+      }
+      for (const ObjCornerKey& corner : corners) {
+        auto it = vertex_map.find(corner);
+        if (it == vertex_map.end()) {
+          if (model.vertices.size() >= 65535) {
+            return false;
+          }
+          LocalOverrideVertex vertex;
+          std::copy(positions[size_t(corner.position)].begin(),
+                    positions[size_t(corner.position)].end(), vertex.position);
+          if (corner.uv >= 0) {
+            std::copy(uvs[size_t(corner.uv)].begin(), uvs[size_t(corner.uv)].end(),
+                      vertex.uv);
+          }
+          if (corner.normal >= 0) {
+            std::copy(normals[size_t(corner.normal)].begin(),
+                      normals[size_t(corner.normal)].end(), vertex.normal);
+            vertex.authored_normal = true;
+          }
+          const uint32_t new_index = uint32_t(model.vertices.size());
+          model.vertices.push_back(vertex);
+          it = vertex_map.emplace(corner, new_index).first;
+        }
+        model.indices.push_back(uint16_t(it->second));
+      }
+      parsed_indices += 3;
+    }
+  }
+  if (positions.empty() || model.vertices.empty() || model.indices.empty() ||
+      item.draws.size() != 1 || item.draws[0].prim != 4 ||
+      item.draws[0].start_index != 0 || item.draws[0].base_vertex != 0 ||
+      item.draws[0].index_count != item.ib_count || item.ib_count % 3 != 0 ||
+      model.indices.size() != item.ib_count) {
+    return false;
+  }
+
+  // Keep replacement positions inside the captured bounds. The existing
+  // culling and shadow registration use those bounds before the mesh decode.
+  for (const auto& p : positions) {
+    for (int axis = 0; axis < 3; ++axis) {
+      if (p[axis] < item.bbox_min[axis] || p[axis] > item.bbox_max[axis]) {
+        return false;
+      }
+    }
+  }
+
+  // Rebuild normals for OBJ vertices that did not provide one.
+  for (auto& vertex : model.vertices) {
+    if (!vertex.authored_normal) {
+      vertex.normal[0] = 0.0f;
+      vertex.normal[1] = 0.0f;
+      vertex.normal[2] = 0.0f;
+    }
+  }
+  for (size_t i = 0; i + 2 < model.indices.size(); i += 3) {
+    const uint16_t ia = model.indices[i];
+    const uint16_t ib = model.indices[i + 1];
+    const uint16_t ic = model.indices[i + 2];
+    auto& a = model.vertices[ia];
+    auto& b = model.vertices[ib];
+    auto& c = model.vertices[ic];
+    const float e1[3] = {b.position[0] - a.position[0], b.position[1] - a.position[1],
+                         b.position[2] - a.position[2]};
+    const float e2[3] = {c.position[0] - a.position[0], c.position[1] - a.position[1],
+                         c.position[2] - a.position[2]};
+    const float face[3] = {e1[1] * e2[2] - e1[2] * e2[1],
+                           e1[2] * e2[0] - e1[0] * e2[2],
+                           e1[0] * e2[1] - e1[1] * e2[0]};
+    for (uint16_t index : {ia, ib, ic}) {
+      auto& vertex = model.vertices[index];
+      auto& n = vertex.normal;
+      if (!vertex.authored_normal) {
+        n[0] += face[0]; n[1] += face[1]; n[2] += face[2];
+      }
+    }
+  }
+  for (auto& vertex : model.vertices) {
+    const float len = std::sqrt(vertex.normal[0] * vertex.normal[0] +
+                                vertex.normal[1] * vertex.normal[1] +
+                                vertex.normal[2] * vertex.normal[2]);
+    if (len > 1.0e-8f) {
+      vertex.normal[0] /= len;
+      vertex.normal[1] /= len;
+      vertex.normal[2] /= len;
+    } else {
+      vertex.normal[0] = 0.0f;
+      vertex.normal[1] = 1.0f;
+      vertex.normal[2] = 0.0f;
+    }
+  }
+  return true;
+}
+
+uint64_t ComputeLocalMeshKey(const DrawItem& item, const uint8_t* vb,
+                             const uint8_t* ib) {
+  uint64_t key = 1469598103934665603ull;
+  const auto mix = [&key](uint8_t value) { key = (key ^ value) * 1099511628211ull; };
+  const uint32_t meta[] = {item.vb_bytes, item.ib_count, item.stride,
+                           item.pos_fmt, item.uv_fmt, item.normal_fmt};
+  for (uint32_t value : meta) {
+    for (uint32_t b = 0; b < 4; ++b) {
+      mix(uint8_t(value >> (b * 8)));
+    }
+  }
+  for (uint32_t i = 0; i < item.vb_bytes; ++i) mix(vb[i]);
+  for (uint32_t i = 0; i < item.ib_count * 2; ++i) mix(ib[i]);
+  return key;
+}
+
+bool LoadLocalModelOverride(const DrawItem& item, const uint8_t* vb,
+                            const uint8_t* ib, uint64_t& key,
+                            LocalOverrideModel& model) {
+  if (!REXCVAR_GET(skate3_native_render_scene_asset_overrides) || item.skinned ||
+      item.cloth_quads || item.ropa || item.stride == 0 || item.vb_bytes % item.stride != 0 ||
+      item.char_family != 0 || item.dynobj != 0 || item.water || item.transparent ||
+      item.decal || item.env_family == 0 || item.draws.size() != 1 ||
+      item.draws[0].prim != 4 || item.draws[0].start_index != 0 ||
+      item.draws[0].base_vertex != 0 || item.draws[0].index_count != item.ib_count ||
+      item.ib_count == 0 || ib == nullptr) {
+    return false;
+  }
+  key = ComputeLocalMeshKey(item, vb, ib);
+  char filename[32];
+  std::snprintf(filename, sizeof(filename), "%016llX.obj",
+                static_cast<unsigned long long>(key));
+  const std::filesystem::path path = LocalOverrideRoot() / "models" / filename;
+  std::error_code exists_ec;
+  if (!std::filesystem::is_regular_file(path, exists_ec) || exists_ec) {
+    static std::mutex log_mutex;
+    static std::unordered_set<uint64_t> logged;
+    bool should_log = false;
+    {
+      std::lock_guard<std::mutex> lock(log_mutex);
+      should_log = logged.size() < 64 && logged.insert(key).second;
+    }
+    if (should_log) {
+      REXLOG_DEBUG("native-scene: model override key={:016X}; optional file: {}",
+                   key, rex::path_to_utf8(path));
+    }
+    return false;
+  }
+  if (!ReadLocalObj(path, item, model)) {
+    static std::mutex log_mutex;
+    static std::unordered_set<uint64_t> logged;
+    bool should_log = false;
+    {
+      std::lock_guard<std::mutex> lock(log_mutex);
+      should_log = logged.size() < 32 && logged.insert(key).second;
+    }
+    if (should_log) {
+      REXLOG_WARN("native-scene: ignored incompatible local OBJ model override {}",
+                  rex::path_to_utf8(path));
+    }
+    return false;
+  }
+  static std::mutex log_mutex;
+  static std::unordered_set<uint64_t> logged;
+  bool should_log = false;
+  {
+    std::lock_guard<std::mutex> lock(log_mutex);
+    should_log = logged.size() < 128 && logged.insert(key).second;
+  }
+  if (should_log) {
+    REXLOG_INFO("native-scene: loaded local model override key={:016X} {} ({} vertices, {} indices)",
+                key, rex::path_to_utf8(path), model.vertices.size(), model.indices.size());
+  }
+  return true;
+}
+
 // Upload sub-allocation alignment for per-mip footprints (the old
 // D3D12_TEXTURE_DATA_PLACEMENT_ALIGNMENT; row pitches use
 // nrhi::kRowPitchAlignment = the old D3D12_TEXTURE_DATA_PITCH_ALIGNMENT).
-constexpr uint32_t kUploadPlacementAlignment = 512;
 
 // Decode guest vertices into {float3 position, float2 uv, float2 uv2,
 // unorm4 blend weights, u8x4 blend indices, float3 normal, float2 decal_uv}
@@ -762,8 +1309,9 @@ constexpr uint32_t kUploadPlacementAlignment = 512;
 bool DecodeMesh(nrhi::Device* device, uint8_t* base, const DrawItem& item,
                 MeshBuffers& out, const uint8_t* vb_payload = nullptr,
                 const uint8_t* ib_payload = nullptr) {
-  const uint32_t num_verts = item.vb_bytes / item.stride;
-  if (num_verts == 0) return false;
+  if (item.stride == 0) return false;
+  const uint32_t source_num_verts = item.vb_bytes / item.stride;
+  if (source_num_verts == 0) return false;
   // This runs on the render thread; the guest payloads were valid on the
   // game thread this frame but streaming can decommit them in between.
   // Copy them out with the lock-free guarded copy (never VirtualQuery here:
@@ -784,7 +1332,15 @@ bool DecodeMesh(nrhi::Device* device, uint8_t* base, const DrawItem& item,
     }
     ib_payload = ib_scratch.data();
   }
-  nrhi::Buffer* vb = AcquireMeshUploadBuffer(device, size_t(num_verts) * 56);
+  LocalOverrideModel local_model;
+  uint64_t model_key = 0;
+  const bool use_local_model =
+      LoadLocalModelOverride(item, vb_payload, ib_payload, model_key, local_model);
+  const uint32_t num_verts = use_local_model
+                                 ? uint32_t(local_model.vertices.size())
+                                 : source_num_verts;
+  const uint32_t allocated_verts = std::max(num_verts, source_num_verts);
+  nrhi::Buffer* vb = AcquireMeshUploadBuffer(device, size_t(allocated_verts) * 56);
   nrhi::Buffer* ib = AcquireMeshUploadBuffer(device, size_t(item.ib_count) * 2);
   if (!vb || !ib) {
     PoolMeshBuffer(device, vb);
@@ -813,7 +1369,7 @@ bool DecodeMesh(nrhi::Device* device, uint8_t* base, const DrawItem& item,
   int min_bi = 255;
   int max_bi = -1;
   dst = static_cast<float*>(device->Map(vb));
-  for (uint32_t v = 0; v < num_verts; ++v) {
+  for (uint32_t v = 0; v < source_num_verts; ++v) {
     const uint8_t* p = src_vb + size_t(v) * item.stride + item.pos_offset;
     float x = 0.0f, y = 0.0f, z = 0.0f;
     switch (item.pos_fmt) {
@@ -1104,6 +1660,37 @@ bool DecodeMesh(nrhi::Device* device, uint8_t* base, const DrawItem& item,
       std::memcpy(dst + v * 14 + 12, axes, sizeof(axes));
     }
   }
+  if (use_local_model) {
+    // The OBJ keeps the source material and world transform, but supplies
+    // new rigid positions, primary UVs, normals and the same-sized triangle
+    // list. The old lightmap unwrap is not meaningful for new vertices.
+    for (uint32_t v = 0; v < num_verts; ++v) {
+      const LocalOverrideVertex& replacement = local_model.vertices[v];
+      float* vertex = dst + size_t(v) * 14;
+      vertex[0] = replacement.position[0];
+      vertex[1] = replacement.position[1];
+      vertex[2] = replacement.position[2];
+      vertex[3] = replacement.uv[0];
+      vertex[4] = replacement.uv[1];
+      vertex[5] = 0.0f;
+      vertex[6] = 0.0f;
+      const uint32_t no_tangent_frame = 0;
+      std::memcpy(&vertex[7], &no_tangent_frame, sizeof(no_tangent_frame));
+      std::memcpy(&vertex[8], &no_tangent_frame, sizeof(no_tangent_frame));
+      vertex[9] = replacement.normal[0];
+      vertex[10] = replacement.normal[1];
+      vertex[11] = replacement.normal[2];
+      vertex[12] = replacement.uv[0];
+      vertex[13] = replacement.uv[1];
+    }
+    if (detect_sheet) {
+      sheet_pos.resize(size_t(num_verts) * 3);
+      for (uint32_t v = 0; v < num_verts; ++v) {
+        std::memcpy(sheet_pos.data() + size_t(v) * 3,
+                    local_model.vertices[v].position, 3 * sizeof(float));
+      }
+    }
+  }
   // Dynobj v2 layout telemetry (first few meshes): which tangent-frame
   // source the props carry decides between the packed authored frame and
   // the shader's screen-space fallback.
@@ -1193,6 +1780,10 @@ bool DecodeMesh(nrhi::Device* device, uint8_t* base, const DrawItem& item,
     for (uint32_t i = 0; i < item.ib_count; ++i) {
       dst_ib[i] = SwapU16(src_ib[i]);
     }
+  }
+  if (use_local_model) {
+    std::memcpy(dst_ib, local_model.indices.data(),
+                local_model.indices.size() * sizeof(uint16_t));
   }
   // Front/back sheet pattern: opposite-winding twin triangles a few mm-cm
   // apart ALONG THE NORMAL. The two sides are often triangulated along
@@ -1284,6 +1875,7 @@ bool DecodeMesh(nrhi::Device* device, uint8_t* base, const DrawItem& item,
   out.vb_view = {vb, 0, num_verts * 56u, 56u};
   out.ib_view = {ib, 0, item.ib_count * 2u};
   out.two_sided_sheet = two_sided;
+  out.local_model_override = use_local_model;
   return true;
 }
 
@@ -1635,6 +2227,35 @@ bool EnsureGuestTextureFromWords(const NativeGuestOutputRenderContext& context,
   rex::graphics::TextureInfo info;
   if (!rex::graphics::TextureInfo::Prepare(fetch, &info)) {
     return false;
+  }
+  if (info.dimension != xenos::DataDimension::k2DOrStacked || info.is_stacked ||
+      info.width >= 8192 || info.height >= 8192 || info.memory.base_address == 0 ||
+      info.memory.base_size == 0 || info.memory.base_size > 64u * 1024u * 1024u) {
+    return false;
+  }
+  if (REXCVAR_GET(skate3_native_render_scene_asset_overrides)) {
+    const uint64_t key = FetchWordsKey(words);
+    char filename[32];
+    std::snprintf(filename, sizeof(filename), "%016llX.bmp",
+                  static_cast<unsigned long long>(key));
+    const std::filesystem::path candidate =
+        LocalOverrideRoot() / "textures" / filename;
+    std::error_code exists_ec;
+    if (std::filesystem::is_regular_file(candidate, exists_ec) && !exists_ec &&
+        UploadLocalTextureOverride(context, candidate, key, out)) {
+      return true;
+    }
+    static std::mutex log_mutex;
+    static std::unordered_set<uint64_t> logged;
+    bool should_log = false;
+    {
+      std::lock_guard<std::mutex> lock(log_mutex);
+      should_log = logged.size() < 64 && logged.insert(key).second;
+    }
+    if (should_log) {
+      REXLOG_DEBUG("native-scene: texture override key={:016X}; optional file: {}",
+                   key, rex::path_to_utf8(candidate));
+    }
   }
   HostTextureFormat host;
   if (!GetHostTextureFormat(info.format, host)) {
@@ -9265,7 +9886,8 @@ bool RenderScene(const NativeGuestOutputRenderContext& context, void* /*user_dat
       }
     }
     const GuestTexture* lightmap =
-        item.lightmap_tex != 0 && REXCVAR_GET(skate3_native_render_scene_lightmaps)
+        !buffers.local_model_override && item.lightmap_tex != 0 &&
+                REXCVAR_GET(skate3_native_render_scene_lightmaps)
             ? resolve_texture(item.lightmap_tex, 1)
             : nullptr;
     if (lightmap == &g_r.white) {
