@@ -21,9 +21,13 @@ The package contains original Skate 3-derived content. Treat extracted map geome
 
 ## Local inspection
 
-Use tools/asset_inspector/sk8_asset_inspect.py on a local ZIP or extracted folder. The tool is read-only and does not extract or modify the package.
+The supplied `Skate_3_Improved-1.2.3.zip` was inventoried locally with `tools/asset_inspector/sk8_asset_inspect.py`. The tool read the ZIP directory and file signatures without extracting or modifying the package.
 
-The Google Drive connector is not available in this workspace, and the shared Drive URL could not be fetched directly. The public Thunderstore page can be used to retrieve the same named package manually.
+The archive contains 123 files (about 1.2 GiB uncompressed): two `.cas` containers, four `.toc` tables, 90 PNG images, 17 Lua scripts, five JSON files, and a small number of other metadata files. The PNG files are map-editor preview thumbnails and an icon. The map geometry and runtime assets are inside opaque CAS/TOC containers; there are no standalone FBX, OBJ, glTF, GLB, or Blender model files to import directly. The package metadata names the map `Skate3Improved` and requires the `skate.` game with ReSkate.
+
+The manifest has no license field. The archive also includes original Skate 3-derived game content, so its CAS/TOC data and preview art must stay out of this public repository. This inventory does not establish that the binary containers can be converted to Skate 3 Recomp formats. A format-specific, rights-cleared extraction/conversion path is still required before any map model can be upgraded.
+
+See [ASSET_PACKAGE_1.2.3_INSPECTION.md](ASSET_PACKAGE_1.2.3_INSPECTION.md) for the recorded inventory and next compatibility checks. The asset inspector remains read-only and does not extract or modify the package.
 
 ## Visual upgrade goals after compatibility is established
 
