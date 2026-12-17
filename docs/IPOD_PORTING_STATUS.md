@@ -51,6 +51,10 @@ For those reasons, the full custom-player branch must **not** be merged wholesal
 - Physical iPod appearance and hand animation are treated as a separate acceptance milestone.
 - Tests pass on the current Windows build and the runtime continues to build on supported platforms.
 
-## Attribution and asset handling
+## Attribution, license, and asset handling
 
-The custom-player implementation originates from dekp23's public fork. Retain the source license and author attribution for any code ported. Do not copy the game's copyrighted soundtrack, game dump, extracted assets, or other proprietary files into this repository.
+The custom-player implementation originates from dekp23's public fork. During repository inspection, no top-level `LICENSE` file was found in that fork. The source may be publicly visible, but that alone does not grant permission to relicense or redistribute the new custom-player contributions.
+
+Before copying those additions, obtain an explicit license or written permission from the author. Otherwise, implement a clean-room alternative from independently documented file-format behavior and tests, and avoid copying expressive code or implementation text. Do not replace the current ReXGlue SDK submodule with the custom fork as a shortcut.
+
+Do not copy the game's copyrighted soundtrack, game dump, extracted assets, or other proprietary files into this repository.
