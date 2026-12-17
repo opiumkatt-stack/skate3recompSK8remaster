@@ -9993,7 +9993,7 @@ bool RenderScene(const NativeGuestOutputRenderContext& context, void* /*user_dat
          (ssr_glass_on &&
           (item.env_family == 5 || item.env_family == 6 ||
            item.env_family == 13) &&
-          constants[39] < -4.5f && constants[47] > 2.5f)) {
+          constants[39] < -4.5f && constants[47] > 2.5f))) {
       SsrGbufItem si;
       std::memcpy(si.constants, constants, sizeof(constants));
       si.t3 = macro_tex->srv;
