@@ -126,6 +126,7 @@ REXCVAR_DECLARE(bool, skate3_native_render_scene_ssao);
 REXCVAR_DECLARE(bool, skate3_native_render_scene_ssao_debug);
 REXCVAR_DECLARE(bool, skate3_native_render_scene_ssao_full_res);
 REXCVAR_DECLARE(bool, skate3_native_render_scene_ssr);
+REXCVAR_DECLARE(bool, skate3_native_render_scene_water_ssr);
 REXCVAR_DECLARE(bool, skate3_native_render_scene_tex_mips);
 REXCVAR_DECLARE(bool, skate3_native_render_scene_tex_revalidate);
 REXCVAR_DECLARE(bool, skate3_native_render_scene_transparents);
@@ -8731,9 +8732,17 @@ bool RenderScene(const NativeGuestOutputRenderContext& context, void* /*user_dat
     const DrawItem* item;
   };
   std::vector<SsrGbufItem> ssr_items;
+  // Keep water SSR independently switchable from the broader glass SSR
+  // path. Water's material G-buffer branch already emits its ripple-perturbed
+  // normal and signed reflectivity weight; the existing cube reflection is
+  // retained as the miss/off-screen fallback in the composite.
+  const bool ssr_glass_on =
+      REXCVAR_GET(skate3_native_render_scene_ssr);
+  const bool ssr_water_on =
+      REXCVAR_GET(skate3_native_render_scene_water_ssr);
   const bool ssr_on =
       hdr_on && use_depth && debug_mode == 0 && !loading_native &&
-      !g_r.ssr_failed && REXCVAR_GET(skate3_native_render_scene_ssr) &&
+      !g_r.ssr_failed && (ssr_glass_on || ssr_water_on) &&
       // The published projection must be the live perspective matrix (same
       // gate as the SSAO pass).
       scene.proj[11] == 1.0f && scene.proj[0] != 0.0f &&
@@ -9980,10 +9989,11 @@ bool RenderScene(const NativeGuestOutputRenderContext& context, void* /*user_dat
     // with live spec masks (the reflection mask rides t4.z), plus water,
     // for the reflection G-buffer pass after the scene pass.
     if (ssr_on && !item.hall_of_meat && !item.skinned &&
-        (item.water ||
-         ((item.env_family == 5 || item.env_family == 6 ||
+        ((item.water && (ssr_glass_on || ssr_water_on)) ||
+         (ssr_glass_on &&
+          (item.env_family == 5 || item.env_family == 6 ||
            item.env_family == 13) &&
-          constants[39] < -4.5f && constants[47] > 2.5f))) {
+          constants[39] < -4.5f && constants[47] > 2.5f)) {
       SsrGbufItem si;
       std::memcpy(si.constants, constants, sizeof(constants));
       si.t3 = macro_tex->srv;
