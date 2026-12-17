@@ -1,0 +1,25 @@
+name: Asset inspector tests
+
+on:
+  pull_request:
+    paths:
+      - "tools/asset_inspector/**"
+      - ".github/workflows/asset-inspector-tests.yml"
+  push:
+    branches:
+      - main
+      - "sk8remaster/**"
+    paths:
+      - "tools/asset_inspector/**"
+      - ".github/workflows/asset-inspector-tests.yml"
+
+jobs:
+  python-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run asset inspector unit tests
+        run: python -m unittest discover -s tools/asset_inspector/tests -v
