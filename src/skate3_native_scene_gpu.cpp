@@ -9989,7 +9989,8 @@ bool RenderScene(const NativeGuestOutputRenderContext& context, void* /*user_dat
     // with live spec masks (the reflection mask rides t4.z), plus water,
     // for the reflection G-buffer pass after the scene pass.
     if (ssr_on && !item.hall_of_meat && !item.skinned &&
-        ((item.water && (ssr_glass_on || ssr_water_on)) ||
+        ((item.water && ssr_glass_on) ||
+         (item.water_flowing && ssr_water_on) ||
          (ssr_glass_on &&
           (item.env_family == 5 || item.env_family == 6 ||
            item.env_family == 13) &&
