@@ -154,6 +154,14 @@ REXCVAR_DEFINE_BOOL(skate3_native_render_scene_ssr, false, "Skate 3",
                     "off by default pending image-quality calibration (residual "
                     "smearing/noise on some surfaces).")
     .lifecycle(rex::cvar::Lifecycle::kHotReload);
+REXCVAR_DEFINE_BOOL(skate3_native_render_scene_water_ssr, false, "Skate 3",
+                    "Screen-space reflections for flowing water only. Lets water "
+                    "use on-screen scenery reflections while leaving the broader "
+                    "glass SSR path disabled. Requires HDR, depth, and a live "
+                    "perspective projection. Experimental and off by default "
+                    "until checked in-game; the existing environment reflection "
+                    "remains the fallback.")
+    .lifecycle(rex::cvar::Lifecycle::kHotReload);
 REXCVAR_DEFINE_INT32(skate3_native_render_scene_ssr_steps, 48, "Skate 3",
                      "SSR screen-space march taps per ray (half-res pass). More "
                      "taps resolve thinner reflected geometry at proportional "
