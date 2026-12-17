@@ -32,6 +32,18 @@ Inspection of the current `main` branch found these foundations:
 
 These are useful foundations, but they do not prove that water has dynamic gameplay interactions such as collision-driven ripples or wakes. Those need to be traced through the guest/game simulation and render hooks before implementation.
 
+### Water-only SSR implementation (in this branch)
+
+The renderer now has a separate experimental cvar, `skate3_native_render_scene_water_ssr`, in addition to the existing all-reflective-material toggle:
+
+- Enabling the water-only cvar activates the existing SSR pass without enabling the glass SSR path.
+- The reflection G-buffer capture is limited to water draw items when only the water cvar is enabled.
+- Enabling the original global SSR cvar retains its previous behavior, including reflective glass and water.
+- The new toggle defaults to **off**. This preserves existing visuals until the effect is validated in a real game scene.
+- The existing environment-cube reflection remains the fallback for misses and off-screen content.
+
+This is an integration switch, not a claim that reflection artifacts have already been eliminated. The C++ changes still require compilation and in-game comparison on Direct3D 12 and Vulkan.
+
 ## Development phases
 
 ### Phase 0 — Baseline and profiling
