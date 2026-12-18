@@ -84,3 +84,16 @@ user_profile_signed_in = true
 user_live_signed_in = false
 
 game_data_root = ""
+
+# Optional local graphics replacements (no source game files are changed).
+# Set true after placing user-created BMP textures in mods/sk8remaster/textures
+# or compatible Wavefront OBJ rigid meshes in mods/sk8remaster/models beside
+# the application. The renderer prints asset keys in its log when first seen.
+skate3_native_render_scene_asset_overrides = false
+# Leave empty to use <application folder>/mods/sk8remaster, or set a custom
+# absolute path to another local override pack.
+skate3_native_render_scene_override_root = ""
+
+# Windows supports both backends on one build. Leave gpu.driver unset for the
+# build default; use "d3d12" or "vulkan" here only when comparing drivers.
+# gpu.driver = "d3d12"

@@ -105,6 +105,7 @@ REXCVAR_DECLARE(double, skate3_native_render_scene_freecam_speed);
 REXCVAR_DECLARE(double, skate3_native_render_scene_freecam_look_speed);
 REXCVAR_DECLARE(bool, skate3_native_render_scene_freecam_capture_input);
 REXCVAR_DECLARE(bool, skate3_native_render_scene_ssr);
+REXCVAR_DECLARE(bool, skate3_native_render_scene_water_ssr);
 // Draw distance (hot; skate3_draw_distance.cpp).
 REXCVAR_DECLARE(double, skate3_draw_distance_scale);
 REXCVAR_DECLARE(double, skate3_lod_distance_scale);
@@ -580,6 +581,78 @@ void DrawShowcaseCaptureSection() {
 }
 
 void DrawImageQualitySection() {
+  ImGui::TextDisabled("GPU-vendor-neutral presets; usable on Radeon and GeForce cards.");
+  if (ImGui::Button("Performance")) {
+    SetMaxQuality(false);
+    REXCVAR_SET(skate3_native_render_scene_msaa, 2);
+    REXCVAR_SET(skate3_native_render_scene_shadow_tile, 1024);
+    REXCVAR_SET(skate3_native_render_scene_shadow_static_size, 2048);
+    REXCVAR_SET(skate3_native_render_scene_ssao_full_res, false);
+    REXCVAR_SET(skate3_native_render_scene_hdr_packed, true);
+    REXCVAR_SET(skate3_native_render_scene_hdr, true);
+    REXCVAR_SET(skate3_native_render_scene_bloom, false);
+    REXCVAR_SET(skate3_native_render_scene_shafts, false);
+    REXCVAR_SET(skate3_native_render_scene_ssao, true);
+    REXCVAR_SET(skate3_native_render_scene_shadows, true);
+    REXCVAR_SET(skate3_native_render_scene_shadow_static_casters, false);
+    REXCVAR_SET(skate3_native_render_scene_shadow_pcss, false);
+    REXCVAR_SET(skate3_native_render_scene_ssr, false);
+    REXCVAR_SET(skate3_native_render_scene_water_ssr, false);
+    REXCVAR_SET(skate3_draw_distance_scale, 1.0);
+    REXCVAR_SET(skate3_lod_distance_scale, 1.0);
+    REXCVAR_SET(skate3_draw_distance_stream_probe, 0.0);
+  }
+  ImGui::SameLine();
+  if (ImGui::Button("Balanced")) {
+    SetMaxQuality(false);
+    REXCVAR_SET(skate3_native_render_scene_msaa, 4);
+    REXCVAR_SET(skate3_native_render_scene_shadow_tile, 2048);
+    REXCVAR_SET(skate3_native_render_scene_shadow_static_size, 4096);
+    REXCVAR_SET(skate3_native_render_scene_ssao_full_res, false);
+    REXCVAR_SET(skate3_native_render_scene_hdr_packed, true);
+    REXCVAR_SET(skate3_native_render_scene_hdr, true);
+    REXCVAR_SET(skate3_native_render_scene_bloom, true);
+    REXCVAR_SET(skate3_native_render_scene_shafts, true);
+    REXCVAR_SET(skate3_native_render_scene_shafts_steps, 32);
+    REXCVAR_SET(skate3_native_render_scene_ssao, true);
+    REXCVAR_SET(skate3_native_render_scene_shadows, true);
+    REXCVAR_SET(skate3_native_render_scene_shadow_static_casters, true);
+    REXCVAR_SET(skate3_native_render_scene_shadow_pcss, true);
+    REXCVAR_SET(skate3_native_render_scene_ssr, false);
+    REXCVAR_SET(skate3_native_render_scene_water_ssr, false);
+    REXCVAR_SET(skate3_draw_distance_scale, 2.0);
+    REXCVAR_SET(skate3_lod_distance_scale, 2.0);
+    REXCVAR_SET(skate3_draw_distance_stream_probe, 0.0);
+  }
+  ImGui::SameLine();
+  if (ImGui::Button("Quality")) {
+    SetMaxQuality(false);
+    REXCVAR_SET(skate3_native_render_scene_msaa, 8);
+    REXCVAR_SET(skate3_native_render_scene_shadow_tile, 4096);
+    REXCVAR_SET(skate3_native_render_scene_shadow_static_size, 8192);
+    REXCVAR_SET(skate3_native_render_scene_ssao_full_res, true);
+    REXCVAR_SET(skate3_native_render_scene_hdr_packed, false);
+    REXCVAR_SET(skate3_native_render_scene_hdr, true);
+    REXCVAR_SET(skate3_native_render_scene_bloom, true);
+    REXCVAR_SET(skate3_native_render_scene_shafts, true);
+    REXCVAR_SET(skate3_native_render_scene_shafts_steps, 64);
+    REXCVAR_SET(skate3_native_render_scene_ssao, true);
+    REXCVAR_SET(skate3_native_render_scene_shadows, true);
+    REXCVAR_SET(skate3_native_render_scene_shadow_static_casters, true);
+    REXCVAR_SET(skate3_native_render_scene_shadow_pcss, true);
+    REXCVAR_SET(skate3_native_render_scene_ssr, false);
+    REXCVAR_SET(skate3_native_render_scene_water_ssr, false);
+    REXCVAR_SET(skate3_draw_distance_scale, 3.0);
+    REXCVAR_SET(skate3_lod_distance_scale, 3.0);
+    REXCVAR_SET(skate3_draw_distance_stream_probe, 300.0);
+  }
+  ImGui::SameLine();
+  if (ImGui::Button("Max / photo")) {
+    SetMaxQuality(true);
+  }
+  ImGui::TextDisabled(
+      "These presets tune existing renderer features. Screen-space reflections stay off unless enabled below.");
+
   {
     static const int32_t kMsaaValues[] = {1, 2, 4, 8};
     static const char* const kMsaaLabels[] = {"Off (1x)", "2x", "4x", "8x"};

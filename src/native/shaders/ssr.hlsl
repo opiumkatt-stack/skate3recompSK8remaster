@@ -37,10 +37,10 @@ cbuffer C : register(b0) {
   float4 vrow2;
   float4 p0;     // x = march steps, y = thickness (view units),
                  // z = composite intensity, w = debug mode
-  float4 p1;     // x = max ray distance (view units)
+  float4 p1;     // x = max ray distance, yz = inverse full-res size
   float4 p2;     // graphics build-up showcase: x = split position in output
                  // pixels, y/z = SSR visibility (0/1) left/right of the
-                 // split (both 1 when the showcase is off)
+                 // split (both 1 when the showcase is off), w = path mode
 };
 // Per-pass t0/t1/t2 roles (each entry uses one of the overlapping
 // declarations; the rest drop out at compile):
@@ -101,6 +101,8 @@ float2 ViewUv(float3 q) {
   return float2(ndc.x * 0.5f + 0.5f, 0.5f - ndc.y * 0.5f);
 }
 
+#include "ray_query_screen.hlsli"
+
 // Octahedral normal decode (ps_refl_gbuf encodes; unit vectors only).
 float3 OctDecode(float2 e) {
   float3 n = float3(e.x, e.y, 1.0f - abs(e.x) - abs(e.y));
@@ -126,6 +128,90 @@ float GbufVisible(float gz, float sz, float signed_w, float grazing) {
     return gz < sz + eps ? 1.0f : 0.0f;
   }
   return abs(gz - sz) < eps ? 1.0f : 0.0f;
+}
+
+float PathHash(float2 p) {
+  p = frac(p * float2(123.34f, 456.21f));
+  p += dot(p, p + 45.32f);
+  return frac(p.x * p.y);
+}
+
+// Sample a narrow cone around a mirror direction. A stable per-pixel seed
+// avoids frame-to-frame shimmer without requiring a temporal history buffer.
+float3 PathSampleCone(float3 axis, float roughness, float2 seed) {
+  axis = normalize(axis);
+  float u = PathHash(seed);
+  float v = PathHash(seed + float2(17.0f, 59.0f));
+  float cos_theta = lerp(1.0f, cos(roughness), u);
+  float sin_theta = sqrt(max(0.0f, 1.0f - cos_theta * cos_theta));
+  float phi = 6.28318530718f * v;
+  float3 helper = abs(axis.z) < 0.9f ? float3(0.0f, 0.0f, 1.0f)
+                                    : float3(0.0f, 1.0f, 0.0f);
+  float3 tangent = normalize(cross(helper, axis));
+  float3 bitangent = cross(axis, tangent);
+  return normalize(axis * cos_theta +
+                   sin_theta * (tangent * cos(phi) + bitangent * sin(phi)));
+}
+
+// Experimental screen-space specular path tracing for captured glass and
+// water. The depth plane is the only geometry structure, so paths see visible
+// on-screen surfaces only. Depth-derived normals continue up to three bounces;
+// pre-tonemap HDR scene samples supply radiance at each hit. The material's
+// cube reflection remains the miss/off-screen fallback in the composite.
+float4 TraceScreenPath(float3 origin, float3 direction, float2 seed) {
+  float3 radiance = 0.0f;
+  float throughput = 1.0f;
+  float confidence = 0.0f;
+  float weight_sum = 0.0f;
+  [loop] for (int bounce = 0; bounce < 3; ++bounce) {
+    SkateScreenRay ray;
+    ray.origin_view = origin;
+    ray.direction_view = direction;
+    ray.max_distance = p1.x;
+    ray.thickness = p0.y;
+    ray.steps = clamp(p0.x, 12.0f, 32.0f);
+    ray.jitter = PathHash(seed + float2(float(bounce) * 13.0f, 7.0f));
+    SkateScreenRayHit hit = SkateTraceScreenRay(ray, proj);
+    if (hit.status != SKATE_RAY_QUERY_HIT) {
+      break;
+    }
+
+    float2 edge_distance = min(hit.uv, 1.0f - hit.uv);
+    float edge = saturate(min(edge_distance.x, edge_distance.y) * 12.0f);
+    float sample_weight = throughput * 0.55f;
+    float3 hit_color = min(tex2.SampleLevel(smp_linear, hit.uv, 0).rgb, 3.0f);
+    radiance += hit_color * sample_weight;
+    confidence += edge * sample_weight;
+    weight_sum += sample_weight;
+
+    if (bounce == 2 || edge < 0.05f) {
+      break;
+    }
+
+    float hit_depth = tex1.SampleLevel(smp_point, hit.uv, 0);
+    float3 hit_position = ViewPos(hit.uv, hit_depth);
+    float2 right_uv = hit.uv + float2(p1.y, 0.0f);
+    float2 down_uv = hit.uv + float2(0.0f, p1.z);
+    float3 right_position = ViewPos(right_uv, tex1.SampleLevel(smp_point, right_uv, 0));
+    float3 down_position = ViewPos(down_uv, tex1.SampleLevel(smp_point, down_uv, 0));
+    float3 normal_unorm = cross(right_position - hit_position,
+                                down_position - hit_position);
+    float3 hit_normal = dot(normal_unorm, normal_unorm) < 1e-6f
+                            ? -direction
+                            : normalize(normal_unorm);
+    if (dot(hit_normal, direction) > 0.0f) {
+      hit_normal = -hit_normal;
+    }
+    direction = PathSampleCone(reflect(direction, hit_normal), 0.18f,
+                               seed + float2(float(bounce) * 31.0f, 23.0f));
+    origin = hit_position + hit_normal * max(0.02f, hit_depth * 0.003f);
+    throughput *= 0.55f;
+  }
+
+  if (weight_sum <= 1e-4f) {
+    return float4(0.0f, 0.0f, 0.0f, 0.0f);
+  }
+  return float4(radiance / weight_sum, saturate(confidence / weight_sum));
 }
 
 float4 ps_march(VSOut i) : SV_Target {
@@ -173,104 +259,36 @@ float4 ps_march(VSOut i) : SV_Target {
   // don't re-hit their own G-buffer texel as instant self-intersections.
   P += N * (0.02f + gz * 0.004f);
 
-  // ---- Screen-space DDA march ----
-  // The ray is clipped in VIEW space so its far endpoint stays in front of
-  // the near plane, then its SCREEN projection is walked with UNIFORM
-  // screen-space steps. 1/z is exactly linear along the projection of a 3D
-  // line, so the ray depth at every tap interpolates perspective-correctly
-  // - unlike view-space stepping, no stride can overshoot a depth feature
-  // wider than one screen step (the failure mode that made hits sparse and
-  // demanded thickness/jitter crutches).
-  float t_far = p1.x;
-  if (R.z < 0.0f) {
-    t_far = min(t_far, (P.z - 0.2f) / -R.z);  // stop before the near plane
+  if (p2.w > 0.5f) {
+    float2 seed = floor(i.pos.xy);
+    float3 path_direction = PathSampleCone(R, 0.12f, seed);
+    return TraceScreenPath(P, path_direction, seed);
   }
-  t_far = max(t_far, 0.05f);
-  float3 Q1 = P + R * t_far;
-  float2 uv0 = ViewUv(P);
-  float2 uv1 = ViewUv(Q1);
-  float2 dseg = uv1 - uv0;
-  // Clip the screen segment to the viewport rectangle.
-  float s_max = 1.0f;
-  if (dseg.x > 1e-6f) {
-    s_max = min(s_max, (1.0f - uv0.x) / dseg.x);
-  } else if (dseg.x < -1e-6f) {
-    s_max = min(s_max, -uv0.x / dseg.x);
-  }
-  if (dseg.y > 1e-6f) {
-    s_max = min(s_max, (1.0f - uv0.y) / dseg.y);
-  } else if (dseg.y < -1e-6f) {
-    s_max = min(s_max, -uv0.y / dseg.y);
-  }
-  if (s_max <= 0.0f || dot(dseg, dseg) < 1e-10f) {
-    return autopsy ? float4(0.0f, 1.0f, 1.0f, 1.0f)
-                   : float4(0.0f, 0.0f, 0.0f, 0.0f);
-  }
-  float w0 = 1.0f / P.z;
-  float w1 = 1.0f / Q1.z;
-  float steps = max(p0.x, 8.0f);
+
   // Small phase jitter; the composite's confidence-weighted blur and the
-  // bilinear upsample integrate it. Kept small: per-pixel phase error in
-  // the HIT POSITION runs along the ray's screen direction and reads as
-  // diagonal smearing of the reflected image.
+  // bilinear upsample integrate it. Kept small to avoid diagonal smearing.
   float jitter = 0.5f * frac(52.9829189f *
                              frac(dot(i.pos.xy,
                                       float2(0.06711056f, 0.00583715f))));
-  float s_prev = 0.0f;
-  float hit_s = -1.0f;
-  float hit_z = 0.0f;
-  float hit_dz = 0.0f;
-  float2 hit_uv = float2(0.0f, 0.0f);
-  float3 death = float3(1.0f, 1.0f, 0.0f);  // autopsy: default = out of steps
-  [loop] for (int k = 0; k < 64; ++k) {
-    if (k >= (int)steps) {
-      break;
-    }
-    float s = (float(k) + 0.5f + jitter) / steps * s_max;
-    float2 uv = uv0 + dseg * s;
-    float z_ray = 1.0f / lerp(w0, w1, s);
-    float zs = tex1.SampleLevel(smp_point, uv, 0);
-    float dz = z_ray - zs;
-    if (dz > 0.0f) {
-      // Depth crossing: refine in s (same perspective-correct interp),
-      // then judge the refined gap against the thickness window.
-      hit_s = s;
-      hit_uv = uv;
-      hit_z = z_ray;
-      hit_dz = dz;
-      float lo = s_prev;
-      float hi = s;
-      // 6 bisections: a full-screen segment at 48 taps has ~40 half-res px
-      // strides; /64 refinement pins the hit to sub-pixel so the sampled
-      // reflection doesn't wander along the ray (diagonal smear).
-      [unroll] for (int r = 0; r < 6; ++r) {
-        float sm = 0.5f * (lo + hi);
-        float2 um = uv0 + dseg * sm;
-        float zr = 1.0f / lerp(w0, w1, sm);
-        float zm = tex1.SampleLevel(smp_point, um, 0);
-        float dm = zr - zm;
-        if (dm > 0.0f) {
-          hi = sm;
-          hit_s = sm;
-          hit_uv = um;
-          hit_z = zr;
-          hit_dz = dm;
-        } else {
-          lo = sm;
-        }
-      }
-      float thick = p0.y * (1.0f + hit_z * 0.03f);
-      if (hit_dz < thick) {
-        break;  // real surface hit
-      }
-      hit_s = -1.0f;  // passed behind a silhouette: keep marching
-      death = float3(1.0f, 0.0f, 0.0f);
-    }
-    s_prev = s;
+  SkateScreenRay ray;
+  ray.origin_view = P;
+  ray.direction_view = R;
+  ray.max_distance = p1.x;
+  ray.thickness = p0.y;
+  ray.steps = p0.x;
+  ray.jitter = jitter;
+  SkateScreenRayHit hit = SkateTraceScreenRay(ray, proj);
+  if (hit.status == SKATE_RAY_QUERY_SCREEN_EXIT) {
+    return autopsy ? float4(0.0f, 1.0f, 1.0f, 1.0f)
+                   : float4(0.0f, 0.0f, 0.0f, 0.0f);
   }
-  if (hit_s < 0.0f) {
+  if (hit.status != SKATE_RAY_QUERY_HIT) {
+    float3 death = hit.status == SKATE_RAY_QUERY_THICKNESS_REJECT
+                       ? float3(1.0f, 0.0f, 0.0f)
+                       : float3(1.0f, 1.0f, 0.0f);
     return autopsy ? float4(death, 1.0f) : float4(0.0f, 0.0f, 0.0f, 0.0f);
   }
+  float2 hit_uv = hit.uv;
   // Confidence: the tight degenerate fade and a screen-edge fade at the hit
   // (content leaving the screen hands off to the cube term smoothly). The
   // DDA needs no distance or precision shaping; a hit is a hit.

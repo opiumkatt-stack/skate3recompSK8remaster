@@ -1,8 +1,8 @@
 {
     "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
     "format": 1,
-    "repo": "mchughalex/skate3recomp",
-    "name": "Skate 3 Recomp",
+    "repo": "opiumkatt-stack/skate3recompSK8remaster",
+    "name": "SK8 Remaster",
     "requires": [
         "start",
         "settings.args"
@@ -68,6 +68,197 @@
                     "label": "Windowed",
                     "args": [
                         "--fullscreen=false"
+                    ]
+                }
+            ]
+        },
+        {
+            "id": "graphics-api",
+            "label": "Graphics API (Windows)",
+            "in": "args",
+            "help": "Both AMD Radeon and NVIDIA GeForce cards can use Direct3D 12 or Vulkan. Start with Direct3D 12; switch to Vulkan if you see driver-specific problems, then compare performance on your own system.",
+            "choices": [
+                {
+                    "label": "Recommended (Direct3D 12)",
+                    "args": [
+                        "--gpu.driver=d3d12"
+                    ]
+                },
+                {
+                    "label": "Vulkan (compatibility option)",
+                    "args": [
+                        "--gpu.driver=vulkan"
+                    ]
+                }
+            ]
+        },
+        {
+            "id": "graphics-preset",
+            "label": "Graphics quality preset",
+            "in": "args",
+            "help": "Vendor-neutral presets for Radeon and GeForce. Balanced is the default starting point. Tune frame rate and image quality in the F12 panel after launch.",
+            "choices": [
+                {
+                    "label": "Balanced (recommended)",
+                    "args": [
+                        "--skate3_native_render_scene_msaa=4",
+                        "--skate3_native_render_scene_shadow_tile=2048",
+                        "--skate3_native_render_scene_shadow_static_size=4096",
+                        "--skate3_native_render_scene_ssao_full_res=false",
+                        "--skate3_native_render_scene_hdr_packed=true",
+                        "--skate3_native_render_scene_hdr=true",
+                        "--skate3_native_render_scene_bloom=true",
+                        "--skate3_native_render_scene_shafts=true",
+                        "--skate3_native_render_scene_shafts_steps=32",
+                        "--skate3_native_render_scene_ssao=true",
+                        "--skate3_native_render_scene_shadows=true",
+                        "--skate3_native_render_scene_shadow_static_casters=true",
+                        "--skate3_native_render_scene_shadow_pcss=true",
+                        "--skate3_native_render_scene_ssr=false",
+                        "--skate3_native_render_scene_water_ssr=false",
+                        "--skate3_draw_distance_scale=2",
+                        "--skate3_lod_distance_scale=2",
+                        "--skate3_draw_distance_stream_probe=0"
+                    ]
+                },
+                {
+                    "label": "Performance",
+                    "args": [
+                        "--skate3_native_render_scene_msaa=2",
+                        "--skate3_native_render_scene_shadow_tile=1024",
+                        "--skate3_native_render_scene_shadow_static_size=2048",
+                        "--skate3_native_render_scene_ssao_full_res=false",
+                        "--skate3_native_render_scene_hdr_packed=true",
+                        "--skate3_native_render_scene_hdr=true",
+                        "--skate3_native_render_scene_bloom=false",
+                        "--skate3_native_render_scene_shafts=false",
+                        "--skate3_native_render_scene_ssao=true",
+                        "--skate3_native_render_scene_shadows=true",
+                        "--skate3_native_render_scene_shadow_static_casters=false",
+                        "--skate3_native_render_scene_shadow_pcss=false",
+                        "--skate3_native_render_scene_ssr=false",
+                        "--skate3_native_render_scene_water_ssr=false",
+                        "--skate3_draw_distance_scale=1",
+                        "--skate3_lod_distance_scale=1",
+                        "--skate3_draw_distance_stream_probe=0"
+                    ]
+                },
+                {
+                    "label": "Use app settings",
+                    "args": []
+                },
+                {
+                    "label": "Quality (higher GPU cost)",
+                    "args": [
+                        "--skate3_native_render_scene_msaa=8",
+                        "--skate3_native_render_scene_shadow_tile=4096",
+                        "--skate3_native_render_scene_shadow_static_size=8192",
+                        "--skate3_native_render_scene_ssao_full_res=true",
+                        "--skate3_native_render_scene_hdr_packed=false",
+                        "--skate3_native_render_scene_hdr=true",
+                        "--skate3_native_render_scene_bloom=true",
+                        "--skate3_native_render_scene_shafts=true",
+                        "--skate3_native_render_scene_shafts_steps=64",
+                        "--skate3_native_render_scene_ssao=true",
+                        "--skate3_native_render_scene_shadows=true",
+                        "--skate3_native_render_scene_shadow_static_casters=true",
+                        "--skate3_native_render_scene_shadow_pcss=true",
+                        "--skate3_native_render_scene_ssr=false",
+                        "--skate3_native_render_scene_water_ssr=false",
+                        "--skate3_draw_distance_scale=3",
+                        "--skate3_lod_distance_scale=3",
+                        "--skate3_draw_distance_stream_probe=300"
+                    ]
+                }
+            ]
+        },
+        {
+            "id": "screen-space-reflections",
+            "label": "Experimental screen-space reflections",
+            "in": "args",
+            "help": "Optional depth-buffer ray marching for visible on-screen surfaces. This is not hardware ray tracing, path tracing, or global illumination.",
+            "choices": [
+                {
+                    "label": "Off (default)",
+                    "args": [
+                        "--skate3_native_render_scene_ssr=false",
+                        "--skate3_native_render_scene_water_ssr=false"
+                    ]
+                },
+                {
+                    "label": "Reflective glass and water",
+                    "args": [
+                        "--skate3_native_render_scene_ssr=true",
+                        "--skate3_native_render_scene_water_ssr=false"
+                    ]
+                },
+                {
+                    "label": "Flowing water only",
+                    "args": [
+                        "--skate3_native_render_scene_ssr=false",
+                        "--skate3_native_render_scene_water_ssr=true"
+                    ]
+                }
+            ]
+        },
+        {
+            "id": "screen-space-path-tracing",
+            "label": "Experimental screen-space path tracing",
+            "in": "args",
+            "help": "Optional three-bounce stochastic reflections on visible glass and water. This uses screen depth and HDR color, so it misses off-screen and hidden geometry; it does not use DXR, Vulkan RT extensions, or RT cores. Higher GPU cost and possible depth-edge artifacts.",
+            "choices": [
+                {
+                    "label": "Off (default)",
+                    "args": [
+                        "--skate3_native_render_scene_path_tracing=false"
+                    ]
+                },
+                {
+                    "label": "On (experimental)",
+                    "args": [
+                        "--skate3_native_render_scene_ssr=false",
+                        "--skate3_native_render_scene_water_ssr=false",
+                        "--skate3_native_render_scene_path_tracing=true"
+                    ]
+                }
+            ]
+        },
+        {
+            "id": "asset-overrides",
+            "label": "Load optional local graphics replacements",
+            "in": "args",
+            "help": "Loads compatible user-created BMP texture and restricted OBJ model replacements from mods/sk8remaster. This does not create an upgraded asset pack. No game files are included or modified.",
+            "choices": [
+                {
+                    "label": "Off (default)",
+                    "args": [
+                        "--skate3_native_render_scene_asset_overrides=false"
+                    ]
+                },
+                {
+                    "label": "On",
+                    "args": [
+                        "--skate3_native_render_scene_asset_overrides=true"
+                    ]
+                }
+            ]
+        },
+        {
+            "id": "skatepod",
+            "label": "Optional SkatePod music overlay",
+            "in": "args",
+            "help": "Enables the local music overlay and Ctrl+Shift+I keybind. Music files remain in the folder you select.",
+            "choices": [
+                {
+                    "label": "Off (default)",
+                    "args": [
+                        "--skate3_ipod_enabled=false"
+                    ]
+                },
+                {
+                    "label": "On",
+                    "args": [
+                        "--skate3_ipod_enabled=true"
                     ]
                 }
             ]

@@ -83,6 +83,7 @@ REXCVAR_DECLARE(int32_t, skate3_native_render_scene_ssr_debug);
 REXCVAR_DECLARE(double, skate3_native_render_scene_ssr_intensity);
 REXCVAR_DECLARE(int32_t, skate3_native_render_scene_ssr_steps);
 REXCVAR_DECLARE(double, skate3_native_render_scene_ssr_thickness);
+REXCVAR_DECLARE(bool, skate3_native_render_scene_path_tracing);
 
 #if (defined(REX_HAS_D3D12) && REX_HAS_D3D12) || (defined(REX_HAS_VULKAN) && REX_HAS_VULKAN)
 
@@ -897,6 +898,9 @@ bool ApplySsrPass(const NativeGuestOutputRenderContext& context,
   c[22] = float(REXCVAR_GET(skate3_native_render_scene_ssr_intensity));
   c[23] = float(REXCVAR_GET(skate3_native_render_scene_ssr_debug));
   c[24] = 250.0f;  // max ray distance (view units; the screen clip governs)
+  c[25] = 1.0f / float(width);
+  c[26] = 1.0f / float(height);
+  c[31] = REXCVAR_GET(skate3_native_render_scene_path_tracing) ? 1.0f : 0.0f;
   // Build-up showcase gate (p2, see ssr.hlsl ps_composite): the composite
   // side whose layer mask has not revealed reflections outputs alpha 0.
   // Rows carry 256 + mask (0 = showcase off); SSR is mask bit 32.

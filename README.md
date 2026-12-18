@@ -12,6 +12,8 @@ The new native renderer is early and is likely to have issues, I haven't tested 
 
 The project does not include Skate 3 retail game files. To run or build the project, you must provide files from your own legally obtained Xbox 360 copy of Skate 3.
 
+This fork is still in development and does not have a verified downloadable build yet. See the [release status and packaging notes](docs/RELEASES.md) or the [GitHub Releases page](https://github.com/opiumkatt-stack/skate3recompSK8remaster/releases).
+
 Native Rendering Showcase (click to go to YouTube):
 
 <p align="center">
@@ -30,16 +32,20 @@ Notes:
 
 ### Windows
 
-1. Download the latest release Skate3Recomp-Windows.zip from the releases page.
+1. Download Skate3Recomp-Windows.zip from the [GitHub Releases page](https://github.com/opiumkatt-stack/skate3recompSK8remaster/releases) when a verified build is available.
 2. Extract it anywhere you like, to a folder you control.
 3. Run skate3.exe.
 4. Click "Select ISO" to select your legally obtained copy of Skate 3.
 5. Wait for the installer to extract the game files.
 6. Click "Start Game".
 
+The Recomp Launcher offers Direct3D 12/Vulkan selection, a Balanced graphics preset, optional screen-space reflections and multi-bounce screen-space path tracing, and an optional local replacement loader. These settings are vendor-neutral and work with AMD Radeon and NVIDIA GeForce GPUs; compare both APIs if you encounter a driver-specific issue. The ray effects use the visible depth/HDR buffers, not DXR, Vulkan RT extensions, or RT cores. The loader only reads compatible local BMP/OBJ replacements and does not create an upgraded asset pack. See the [graphics and local asset guide](docs/GRAPHICS_PROFILES.md) for setup and current limits.
+
+Enable **Optional SkatePod music overlay** in the Recomp Launcher settings before using **Ctrl+Shift+I**. It plays WAV on desktop builds; Windows also tries MP3 and FLAC through the installed Windows Media Foundation decoders. The [SkatePod guide](docs/IPOD.md) has setup details. This is a screen overlay; the skater hand model and pull-out animation are not implemented.
+
 ### Linux
 
-1. Download the latest release Skate3Recomp-Linux.zip from the releases page.
+1. Download Skate3Recomp-Linux.zip from the [GitHub Releases page](https://github.com/opiumkatt-stack/skate3recompSK8remaster/releases) when a verified build is available.
 2. Extract it anywhere you like, to a folder you control.
 3. Run skate3.
 4. Click "Select ISO" to select your legally obtained copy of Skate 3.
@@ -48,7 +54,7 @@ Notes:
 
 ### macOS (ARM / Experimental)
 
-1. Download the latest release Skate3Recomp-macOS.zip from the releases page.
+1. Download Skate3Recomp-macOS.zip from the [GitHub Releases page](https://github.com/opiumkatt-stack/skate3recompSK8remaster/releases) when a verified build is available.
 2. Extract it anywhere you like, to a folder you control.
 3. Run the game by opening the skate3recomp app. Game files, saves and settings are kept in the folder containing the app, so keep it in a folder you control rather than in Downloads or Applications.
 4. The first time, right-click the app and choose Open, or approve it under System Settings > Privacy & Security, before macOS will allow it to run.
@@ -66,7 +72,7 @@ Since v2.0.0 the game no longer relies on emulating the Xbox 360 GPU. A native r
 
 - The native renderer is on by default. Settings > Video > Renderer switches between Native and Emulated live, and F5 hot-toggles between them at any time. If the native renderer ever hits an unrecoverable error, the game falls back to the emulated renderer and shows a corner indicator; F5 retries the native path.
 - On Windows, a single build ships both graphics API backends: Settings > Video > Graphics API selects DirectX 12 or Vulkan (applied with Apply & Restart; DirectX 12 is preferred by default). Linux uses Vulkan, and macOS uses Vulkan through MoltenVK.
-- Optional enhancements beyond the original game live under Settings > Video: MSAA up to 8x, enhanced real-time sun shadows with contact-hardening soft shadows, ambient occlusion, bloom, volumetric lighting, extended draw distance and world streaming, render scale up to 3x, and true ultrawide.
+- Optional enhancements beyond the original game live under Settings > Video: MSAA up to 8x, enhanced real-time sun shadows with contact-hardening soft shadows, ambient occlusion, bloom, volumetric lighting, experimental screen-space reflections and multi-bounce path tracing using a shared ray-query API, extended draw distance and world streaming, render scale up to 3x, and true ultrawide. See the [ray-query API and limits](docs/RAY_QUERY_API.md).
 
 Known issues:
 
@@ -103,6 +109,7 @@ The builds include an experimental true ultrawide mode: the native renderer draw
 - PlayStation (DualShock/DualSense), Switch and most generic controllers are supported through the SDL controller backend: set Settings > Controls > Controller Backend to SDL and restart the game. Steam Input through XInput also works. On Linux and macOS the SDL backend is always used, so these controllers work out of the box.
 - Keyboard controls can be enabled in the game settings menu.
 - Press Escape on keyboard or (RB + Start) on the controller to open the game settings menu. The chord can be changed in Settings > Controls.
+- Enable **Optional SkatePod music overlay** in the Recomp Launcher settings, then press Ctrl+Shift+I to open it. F12 opens native renderer controls.
 
 ### Keyboard Keybinds
 

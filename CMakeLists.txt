@@ -326,6 +326,7 @@ set(SKATE3_COMMON_SOURCES
     src/skate3_freecam_input.cpp
     src/skate3_instance_free_defer.cpp
     src/skate3_iso_installer.cpp
+    src/skate3_ipod.cpp
     src/native/skate3_native_diagnostics.cpp
     src/native/skate3_native_entity.cpp
     src/native/skate3_native_guest_read.cpp
@@ -393,7 +394,7 @@ set(SKATE3_NATIVE_SHADER_SOURCES
 )
 # Shared .hlsli headers, inlined into the embedded sources by
 # EmbedShaders.cmake: the embed must rerun when any of them changes.
-file(GLOB SKATE3_NATIVE_SHADER_INCLUDES
+file(GLOB SKATE3_NATIVE_SHADER_INCLUDES CONFIGURE_DEPENDS
     ${CMAKE_CURRENT_SOURCE_DIR}/src/native/shaders/*.hlsli)
 set(SKATE3_NATIVE_SHADER_HEADER
     ${CMAKE_CURRENT_BINARY_DIR}/include/skate3_native_shaders.h)
@@ -444,7 +445,8 @@ if(APPLE)
 endif()
 
 if(WIN32)
-    target_link_libraries(skate3 PRIVATE comdlg32 winhttp d3dcompiler gdiplus)
+    target_link_libraries(skate3 PRIVATE comdlg32 winhttp d3dcompiler gdiplus
+        mfplat mfreadwrite mfuuid ole32 shell32)
 endif()
 
 add_custom_target(skate3_stage_runtime_library

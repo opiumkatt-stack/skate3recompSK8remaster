@@ -75,6 +75,15 @@ REXCVAR_DEFINE_BOOL(skate3_native_render_scene_lightmaps, true, "Skate 3",
                     "sun/shadow/AO structure), and the texture payload revalidation "
                     "re-decodes pages that were captured before composition.")
     .lifecycle(rex::cvar::Lifecycle::kHotReload);
+REXCVAR_DEFINE_BOOL(skate3_native_render_scene_asset_overrides, false, "Skate 3",
+                    "Load optional user-local BMP texture and compatible OBJ rigid-world "
+                    "mesh replacements from the SK8 Remaster mods folder. Off by "
+                    "default; source game files are never modified.")
+    .lifecycle(rex::cvar::Lifecycle::kHotReload);
+REXCVAR_DEFINE_STRING(skate3_native_render_scene_override_root, "", "Skate 3",
+                      "Optional root folder for local graphics overrides. Empty uses "
+                      "<application folder>/mods/sk8remaster.")
+    .lifecycle(rex::cvar::Lifecycle::kHotReload);
 REXCVAR_DEFINE_DOUBLE(skate3_menu_blur_sigma, 9.0, "Skate 3",
                       "Settings-menu backdrop gaussian sigma, in 1080p pixels (matches "
                       "the menu design's blur radius; scales with output "
@@ -153,6 +162,21 @@ REXCVAR_DEFINE_BOOL(skate3_native_render_scene_ssr, false, "Skate 3",
                     "term. Requires the HDR scene intermediate. EXPERIMENTAL: "
                     "off by default pending image-quality calibration (residual "
                     "smearing/noise on some surfaces).")
+    .lifecycle(rex::cvar::Lifecycle::kHotReload);
+REXCVAR_DEFINE_BOOL(skate3_native_render_scene_water_ssr, false, "Skate 3",
+                    "Screen-space reflections for flowing water only. Lets water "
+                    "use on-screen scenery reflections while leaving the broader "
+                    "glass SSR path disabled. Requires HDR, depth, and a live "
+                    "perspective projection. Experimental and off by default "
+                    "until checked in-game; the existing environment reflection "
+                    "remains the fallback.")
+    .lifecycle(rex::cvar::Lifecycle::kHotReload);
+REXCVAR_DEFINE_BOOL(skate3_native_render_scene_path_tracing, false, "Skate 3",
+                    "Experimental three-bounce screen-space specular path tracing "
+                    "for captured glass and water. Paths use the current depth and "
+                    "HDR buffers, cannot see off-screen or hidden geometry, and do "
+                    "not use DXR/Vulkan RT acceleration structures. Requires the "
+                    "native HDR renderer; off by default.")
     .lifecycle(rex::cvar::Lifecycle::kHotReload);
 REXCVAR_DEFINE_INT32(skate3_native_render_scene_ssr_steps, 48, "Skate 3",
                      "SSR screen-space march taps per ray (half-res pass). More "
