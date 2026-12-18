@@ -31,7 +31,7 @@ class IpodDialog final : public rex::ui::ImGuiDialog {
 
   explicit IpodDialog(rex::ui::ImGuiDrawer* drawer,
                       std::function<void(bool)> visibility_changed = {});
-  ~IpodDialog() override;
+  ~IpodDialog();
 
   void Show();
   void Hide();

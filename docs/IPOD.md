@@ -1,6 +1,6 @@
 # SkatePod music overlay
 
-Press **Ctrl+Shift+I** in game to open the SkatePod overlay. On Windows, use **Browse** to choose a music folder; on other builds, enter its path. Press **Scan**, then choose a track. Closing the overlay leaves audio playing; use Stop to end playback. The keybind can be changed in the game's keybind settings.
+First enable **Optional SkatePod music overlay** in the Recomp Launcher settings. Then press **Ctrl+Shift+I** in game to open the SkatePod overlay. On Windows, use **Browse** to choose a music folder; on other builds, enter its path. Press **Scan**, then choose a track. Closing the overlay leaves audio playing; use Stop to end playback. The keybind can be changed in the game's keybind settings.
 
 - WAV playback is available on Windows, Linux, and macOS desktop builds.
 - Windows builds also try MP3 and FLAC through Windows Media Foundation. Playback depends on Windows having a decoder for that file.

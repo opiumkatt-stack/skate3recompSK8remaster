@@ -13,6 +13,7 @@
 
 #include <imgui.h>
 
+#include <rex/cvar.h>
 #include <rex/filesystem.h>
 #include <rex/logging.h>
 
@@ -29,6 +30,10 @@
 #include <mfidl.h>
 #include <mfreadwrite.h>
 #endif
+
+REXCVAR_DEFINE_BOOL(skate3_ipod_enabled, false, "Skate 3",
+                    "Enable the optional local SkatePod music overlay and its keybind.")
+    .lifecycle(rex::cvar::Lifecycle::kHotReload);
 
 namespace skate3 {
 namespace {
@@ -163,11 +168,14 @@ IpodDialog::DecodedTrack DecodeWithMediaFoundation(
     hr = output_type->SetUINT32(MF_MT_AUDIO_BITS_PER_SAMPLE, 32);
   }
   if (SUCCEEDED(hr)) {
-    hr = reader->SetCurrentMediaType(MF_SOURCE_READER_FIRST_AUDIO_STREAM,
-                                     nullptr, output_type.get());
+    hr = reader->SetStreamSelection(MF_SOURCE_READER_ALL_STREAMS, FALSE);
   }
   if (SUCCEEDED(hr)) {
-    hr = reader->SetStreamSelection(MF_SOURCE_READER_ALL_VIDEO_STREAMS, FALSE);
+    hr = reader->SetStreamSelection(MF_SOURCE_READER_FIRST_AUDIO_STREAM, TRUE);
+  }
+  if (SUCCEEDED(hr)) {
+    hr = reader->SetCurrentMediaType(MF_SOURCE_READER_FIRST_AUDIO_STREAM,
+                                     nullptr, output_type.get());
   }
 
   if (SUCCEEDED(hr)) {

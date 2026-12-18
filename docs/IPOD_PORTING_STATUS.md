@@ -6,7 +6,7 @@ Add a real in-game music library for the player's iPod that can browse music fro
 
 The current branch now has a clean-room local music overlay (see [SkatePod music overlay](IPOD.md)). This document distinguishes that implementation from the original custom-music work researched below and from the additional physical-device interaction; neither the game soundtrack replacement hook nor the physical device is integrated here.
 
-The local overlay is opened with Ctrl+Shift+I, scans a user-selected folder, displays track filenames, and plays WAV through SDL on desktop builds. On Windows it also tries MP3/FLAC with Media Foundation. It does not import tracks into the game's soundtrack playlist or parse embedded artist/title metadata.
+After enabling **Optional SkatePod music overlay** in the Recomp Launcher, Ctrl+Shift+I opens the local overlay. It scans a user-selected folder, displays track filenames, and plays WAV through SDL on desktop builds. On Windows it also tries MP3/FLAC with Media Foundation. It does not import tracks into the game's soundtrack playlist or parse embedded artist/title metadata.
 
 ## Existing implementation researched
 

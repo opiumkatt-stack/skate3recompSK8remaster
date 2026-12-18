@@ -724,7 +724,7 @@ bool ReadLocalBmp(const std::filesystem::path& path, LocalOverrideImage& image) 
   if (!file) {
     return false;
   }
-  std::vector<uint8_t> bytes(size_t(file_size));
+  std::vector<uint8_t> bytes(static_cast<size_t>(file_size));
   file.read(reinterpret_cast<char*>(bytes.data()), std::streamsize(bytes.size()));
   if (!file || bytes[0] != 'B' || bytes[1] != 'M') {
     return false;

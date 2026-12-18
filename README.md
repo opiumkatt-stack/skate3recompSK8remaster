@@ -39,9 +39,9 @@ Notes:
 5. Wait for the installer to extract the game files.
 6. Click "Start Game".
 
-The Recomp Launcher also offers a Windows Graphics API choice and an optional local graphics-overrides switch. Both AMD Radeon and NVIDIA GeForce cards can use Direct3D 12 or Vulkan. Start with Direct3D 12; compare Vulkan if you encounter a driver-specific issue or want to check frame times. The [graphics and local asset guide](docs/GRAPHICS_PROFILES.md) explains the override folder and current renderer limits.
+The Recomp Launcher offers Direct3D 12/Vulkan selection, a Balanced graphics preset, optional screen-space reflections, and an optional local replacement loader. These settings are vendor-neutral and work with AMD Radeon and NVIDIA GeForce GPUs; compare both APIs if you encounter a driver-specific issue. The loader only reads compatible local BMP/OBJ replacements and does not create an upgraded asset pack. See the [graphics and local asset guide](docs/GRAPHICS_PROFILES.md) for setup and current limits.
 
-Press **Ctrl+Shift+I** in game to open the local SkatePod music overlay. It plays WAV on all desktop builds; Windows also tries MP3 and FLAC through the installed Windows Media Foundation decoders. The [SkatePod guide](docs/IPOD.md) has setup details. This is a screen overlay; the skater hand model and pull-out animation are not implemented.
+Enable **Optional SkatePod music overlay** in the Recomp Launcher settings before using **Ctrl+Shift+I**. It plays WAV on desktop builds; Windows also tries MP3 and FLAC through the installed Windows Media Foundation decoders. The [SkatePod guide](docs/IPOD.md) has setup details. This is a screen overlay; the skater hand model and pull-out animation are not implemented.
 
 ### Linux
 
@@ -109,7 +109,7 @@ The builds include an experimental true ultrawide mode: the native renderer draw
 - PlayStation (DualShock/DualSense), Switch and most generic controllers are supported through the SDL controller backend: set Settings > Controls > Controller Backend to SDL and restart the game. Steam Input through XInput also works. On Linux and macOS the SDL backend is always used, so these controllers work out of the box.
 - Keyboard controls can be enabled in the game settings menu.
 - Press Escape on keyboard or (RB + Start) on the controller to open the game settings menu. The chord can be changed in Settings > Controls.
-- Press Ctrl+Shift+I to open the local SkatePod music overlay; F12 opens native renderer controls.
+- Enable **Optional SkatePod music overlay** in the Recomp Launcher settings, then press Ctrl+Shift+I to open it. F12 opens native renderer controls.
 
 ### Keyboard Keybinds
 

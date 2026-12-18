@@ -86,6 +86,7 @@ extern "C" REX_FUNC(__restgprlr_19);
 // Defined in skate3_native_scene.cpp; toggled by the showcase hotkey below.
 REXCVAR_DECLARE(bool, skate3_native_render_capture_hotkeys);
 REXCVAR_DECLARE(bool, skate3_native_render_scene_showcase);
+REXCVAR_DECLARE(bool, skate3_ipod_enabled);
 // Defined in skate3_native_scene.cpp; the freecam hotkey below toggles it,
 // and while it captures input the guest input system is gated off.
 REXCVAR_DECLARE(bool, skate3_native_render_scene_freecam);
@@ -1038,6 +1039,10 @@ void Skate3BaseApp::ToggleNativeDebug() {
 }
 
 void Skate3BaseApp::ToggleIpod() {
+  if (!REXCVAR_GET(skate3_ipod_enabled)) {
+    REXLOG_INFO("SkatePod is disabled; enable it in the launcher settings first");
+    return;
+  }
   if (!ipod_dialog_) {
     ipod_dialog_ = std::make_unique<skate3::IpodDialog>(imgui_drawer(), [this](bool visible) {
       if (visible) {
