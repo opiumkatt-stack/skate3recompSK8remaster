@@ -42,7 +42,7 @@ This branch is active development work, not a finished mod or a release build.
 - The supplied Skate 3 Improved 1.2.3 ReSkate ZIP has been received and read-only inventoried. It contains opaque CAS/TOC runtime containers, preview PNGs, Lua scripts, and metadata, but no standalone interchange meshes. No assets were extracted or added to Git. A rights-cleared format conversion path for Recomp has not been established.
 - The SkatePod is currently a 2D ImGui overlay, not an in-world handheld model. It displays track filenames as titles; embedded artist/title metadata is not parsed. Windows MP3/FLAC playback depends on a compatible Media Foundation decoder being available on the user's system.
 - The physical handheld model, hand attachment, pull-out/put-away animation, and controller browsing are not implemented; they need character attachment/animation hooks and model assets.
-- No release archive or GitHub release has been produced. The successful local build used `RelWithDebInfo`; a tagged release build, packaged startup layout, checksums, and runtime validation remain outstanding.
+- The `v0.1.0-preview.1` release is source-only and has no executable asset. The local Windows `RelWithDebInfo` build linked with D3D12/Vulkan, but runtime startup, setup, and visual behavior have not been validated; this preview is not a tested ready-to-play package.
 
 ## Required next verification inputs
 
