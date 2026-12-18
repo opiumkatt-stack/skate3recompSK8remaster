@@ -1,8 +1,8 @@
 {
     "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
     "format": 1,
-    "repo": "mchughalex/skate3recomp",
-    "name": "Skate 3 Recomp",
+    "repo": "opiumkatt-stack/skate3recompSK8remaster",
+    "name": "SK8 Remaster",
     "requires": [
         "start",
         "settings.args"
