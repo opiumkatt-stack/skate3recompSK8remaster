@@ -133,6 +133,7 @@ REXCVAR_DECLARE(bool, skate3_native_render_scene_ssao_debug);
 REXCVAR_DECLARE(bool, skate3_native_render_scene_ssao_full_res);
 REXCVAR_DECLARE(bool, skate3_native_render_scene_ssr);
 REXCVAR_DECLARE(bool, skate3_native_render_scene_water_ssr);
+REXCVAR_DECLARE(bool, skate3_native_render_scene_path_tracing);
 REXCVAR_DECLARE(bool, skate3_native_render_scene_tex_mips);
 REXCVAR_DECLARE(bool, skate3_native_render_scene_tex_revalidate);
 REXCVAR_DECLARE(bool, skate3_native_render_scene_transparents);
@@ -9361,9 +9362,11 @@ bool RenderScene(const NativeGuestOutputRenderContext& context, void* /*user_dat
       REXCVAR_GET(skate3_native_render_scene_ssr);
   const bool ssr_water_on =
       REXCVAR_GET(skate3_native_render_scene_water_ssr);
+  const bool path_tracing_on =
+      REXCVAR_GET(skate3_native_render_scene_path_tracing);
   const bool ssr_on =
       hdr_on && use_depth && debug_mode == 0 && !loading_native &&
-      !g_r.ssr_failed && (ssr_glass_on || ssr_water_on) &&
+      !g_r.ssr_failed && (ssr_glass_on || ssr_water_on || path_tracing_on) &&
       // The published projection must be the live perspective matrix (same
       // gate as the SSAO pass).
       scene.proj[11] == 1.0f && scene.proj[0] != 0.0f &&
@@ -10607,13 +10610,13 @@ bool RenderScene(const NativeGuestOutputRenderContext& context, void* /*user_dat
       constants[47] = 0.0f;
       constants[49] = scene.sky_sun[5];  // misc.y = scene exposure
     }
-    // SSR: record reflective items, env fams 5/6/13 on their exact branch
-    // with live spec masks (the reflection mask rides t4.z), plus water,
-    // for the reflection G-buffer pass after the scene pass.
+    // Screen-space ray effects: record reflective items, env fams 5/6/13 on
+    // their exact branch with live spec masks (the reflection mask rides
+    // t4.z), plus selected water, for the G-buffer pass after the scene pass.
     if (ssr_on && !item.hall_of_meat && !item.skinned &&
-        ((item.water && ssr_glass_on) ||
-         (item.water_flowing && ssr_water_on) ||
-         (ssr_glass_on &&
+        ((item.water && (ssr_glass_on || path_tracing_on)) ||
+         (item.water_flowing && (ssr_water_on || path_tracing_on)) ||
+         ((ssr_glass_on || path_tracing_on) &&
           (item.env_family == 5 || item.env_family == 6 ||
            item.env_family == 13) &&
           constants[39] < -4.5f && constants[47] > 2.5f))) {

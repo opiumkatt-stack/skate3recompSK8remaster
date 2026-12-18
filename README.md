@@ -39,7 +39,7 @@ Notes:
 5. Wait for the installer to extract the game files.
 6. Click "Start Game".
 
-The Recomp Launcher offers Direct3D 12/Vulkan selection, a Balanced graphics preset, optional screen-space reflections, and an optional local replacement loader. These settings are vendor-neutral and work with AMD Radeon and NVIDIA GeForce GPUs; compare both APIs if you encounter a driver-specific issue. The loader only reads compatible local BMP/OBJ replacements and does not create an upgraded asset pack. See the [graphics and local asset guide](docs/GRAPHICS_PROFILES.md) for setup and current limits.
+The Recomp Launcher offers Direct3D 12/Vulkan selection, a Balanced graphics preset, optional screen-space reflections and multi-bounce screen-space path tracing, and an optional local replacement loader. These settings are vendor-neutral and work with AMD Radeon and NVIDIA GeForce GPUs; compare both APIs if you encounter a driver-specific issue. The ray effects use the visible depth/HDR buffers, not DXR, Vulkan RT extensions, or RT cores. The loader only reads compatible local BMP/OBJ replacements and does not create an upgraded asset pack. See the [graphics and local asset guide](docs/GRAPHICS_PROFILES.md) for setup and current limits.
 
 Enable **Optional SkatePod music overlay** in the Recomp Launcher settings before using **Ctrl+Shift+I**. It plays WAV on desktop builds; Windows also tries MP3 and FLAC through the installed Windows Media Foundation decoders. The [SkatePod guide](docs/IPOD.md) has setup details. This is a screen overlay; the skater hand model and pull-out animation are not implemented.
 
@@ -72,7 +72,7 @@ Since v2.0.0 the game no longer relies on emulating the Xbox 360 GPU. A native r
 
 - The native renderer is on by default. Settings > Video > Renderer switches between Native and Emulated live, and F5 hot-toggles between them at any time. If the native renderer ever hits an unrecoverable error, the game falls back to the emulated renderer and shows a corner indicator; F5 retries the native path.
 - On Windows, a single build ships both graphics API backends: Settings > Video > Graphics API selects DirectX 12 or Vulkan (applied with Apply & Restart; DirectX 12 is preferred by default). Linux uses Vulkan, and macOS uses Vulkan through MoltenVK.
-- Optional enhancements beyond the original game live under Settings > Video: MSAA up to 8x, enhanced real-time sun shadows with contact-hardening soft shadows, ambient occlusion, bloom, volumetric lighting, experimental screen-space reflections using a shared ray-query API, extended draw distance and world streaming, render scale up to 3x, and true ultrawide. See the [ray-query API and limits](docs/RAY_QUERY_API.md).
+- Optional enhancements beyond the original game live under Settings > Video: MSAA up to 8x, enhanced real-time sun shadows with contact-hardening soft shadows, ambient occlusion, bloom, volumetric lighting, experimental screen-space reflections and multi-bounce path tracing using a shared ray-query API, extended draw distance and world streaming, render scale up to 3x, and true ultrawide. See the [ray-query API and limits](docs/RAY_QUERY_API.md).
 
 Known issues:
 

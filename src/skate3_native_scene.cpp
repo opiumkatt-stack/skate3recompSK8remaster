@@ -171,6 +171,13 @@ REXCVAR_DEFINE_BOOL(skate3_native_render_scene_water_ssr, false, "Skate 3",
                     "until checked in-game; the existing environment reflection "
                     "remains the fallback.")
     .lifecycle(rex::cvar::Lifecycle::kHotReload);
+REXCVAR_DEFINE_BOOL(skate3_native_render_scene_path_tracing, false, "Skate 3",
+                    "Experimental three-bounce screen-space specular path tracing "
+                    "for captured glass and water. Paths use the current depth and "
+                    "HDR buffers, cannot see off-screen or hidden geometry, and do "
+                    "not use DXR/Vulkan RT acceleration structures. Requires the "
+                    "native HDR renderer; off by default.")
+    .lifecycle(rex::cvar::Lifecycle::kHotReload);
 REXCVAR_DEFINE_INT32(skate3_native_render_scene_ssr_steps, 48, "Skate 3",
                      "SSR screen-space march taps per ray (half-res pass). More "
                      "taps resolve thinner reflected geometry at proportional "

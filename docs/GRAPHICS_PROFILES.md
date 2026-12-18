@@ -19,6 +19,8 @@ The first-launch **Graphics quality preset** setting offers Balanced (recommende
 
 The first-launch **Experimental screen-space reflections** setting keeps reflections off by default and can enable the existing reflective-glass pass or the separate flowing-water pass. It is depth-buffer screen-space tracing and may show edge, occlusion, or motion artifacts.
 
+The first-launch **Experimental screen-space path tracing** setting enables a separate stochastic, up-to-three-bounce reflection path on captured glass and water. It traces the current depth buffer and samples pre-tonemap HDR color. It cannot see off-screen or hidden objects, does not trace every material, and has no temporal accumulation or denoiser. It is not full-scene path tracing and does not use DXR, Vulkan ray-tracing extensions, or RT cores. Leave it off if depth-edge artifacts or GPU cost are noticeable.
+
 There is no DLSS or FSR integration in this fork. Vendor-specific AI upscaling and frame generation are not implied by the API selector.
 
 ## Optional user-local asset replacements
@@ -38,6 +40,6 @@ The local loader does not convert the ReSkate `.cas`/`.toc` map package or insta
 
 ## Lighting and ray tracing status
 
-The native renderer preserves the game's baked lightmaps and adds real-time sun shadows, GTAO, HDR/bloom, and an experimental screen-space reflection pass. The D3D12 SSR shader uses the [`SkateTraceScreenRay` API](RAY_QUERY_API.md); Vulkan currently runs the equivalent ray-march implementation from its checked-in SPIR-V blob. Both trace against the current depth buffer and only see content present on screen.
+The native renderer preserves the game's baked lightmaps and adds real-time sun shadows, GTAO, HDR/bloom, and experimental screen-space reflection and path-tracing passes. The D3D12 and Vulkan shaders use the same [`SkateTraceScreenRay` API](RAY_QUERY_API.md) source; Vulkan consumes its checked-in SPIR-V compilation. These passes trace against the current depth buffer and only see content present on screen.
 
-This is software screen-space tracing, not DXR or Vulkan ray-tracing-pipeline support. The fork does not build hardware acceleration structures or implement path tracing. Those features need acceleration-structure support in the shared RHI, an asset/geometry lifetime model for streamed meshes, matching D3D12 and Vulkan paths, and denoising/temporal validation. Until those pieces exist, the renderer retains the original baked lighting and raster/shadow path as the normal fallback.
+This is software screen-space tracing, not DXR or Vulkan ray-tracing-pipeline support. The optional path mode is limited to stochastic specular bounces on captured glass and water; the fork does not build hardware acceleration structures or trace the full scene. Full-scene hardware ray tracing needs acceleration-structure support in the shared RHI, an asset/geometry lifetime model for streamed meshes, matching D3D12 and Vulkan paths, and denoising/temporal validation. The renderer retains the original baked lighting and raster/shadow path as the normal fallback.

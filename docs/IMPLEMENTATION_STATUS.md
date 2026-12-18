@@ -14,8 +14,9 @@ This branch is active development work, not a finished mod or a release build.
 - A GitHub Actions workflow runs the Python inventory tests and static water-SSR source-contract checks.
 - An opt-in local texture override loader accepts bounded 24/32-bit uncompressed BMP files, builds mip chains, and leaves the ISO and extracted game files untouched.
 - An opt-in Wavefront OBJ loader handles a restricted compatible class of static, rigid world meshes while preserving their existing draw count, material, world transform, and collision.
-- A reusable HLSL screen-space ray-query API powers the D3D12 SSR shader and reports hit, miss, screen-exit, and thickness-reject results with hit UV/depth data. Vulkan retains the equivalent prior ray-march implementation in its checked-in SPIR-V blob; the new helper is not yet represented there.
-- The Recomp Launcher exposes Direct3D 12/Vulkan selection, a Balanced-first quality preset, opt-in screen-space reflection settings, opt-in local asset replacements, and an opt-in SkatePod switch for Windows.
+- A reusable HLSL screen-space ray-query API powers the D3D12 reflection shader and reports hit, miss, screen-exit, and thickness-reject results with hit UV/depth data. The Vulkan SPIR-V reflection blobs are regenerated from that same HLSL source.
+- An optional three-bounce, stochastic screen-space specular path mode now traces the captured reflective surfaces against the current depth/HDR planes. The launcher exposes it separately from single-bounce SSR, and D3D12 HLSL plus Vulkan SPIR-V are updated from the same shader source.
+- The Recomp Launcher exposes Direct3D 12/Vulkan selection, a Balanced-first quality preset, opt-in screen-space reflection and path-tracing settings, opt-in local asset replacements, and an opt-in SkatePod switch for Windows.
 - The F12 renderer panel offers Performance, Balanced, Quality, and Max/photo presets using existing renderer cvars; the presets are vendor-neutral for AMD and NVIDIA GPUs.
 - The local SkatePod overlay is opt-in through the Recomp Launcher. Once enabled, Ctrl+Shift+I opens its music-folder scanner, track list, playback controls, volume and SDL audio output. WAV decoding is available on desktop builds; Windows additionally attempts MP3/FLAC decoding through Windows Media Foundation.
 - Release, graphics compatibility, and local asset handling requirements are documented.
@@ -32,8 +33,9 @@ This branch is active development work, not a finished mod or a release build.
 
 - The Windows executable has not been launched in-game. Startup, setup, playback, local replacements, and graphics behavior remain unverified at runtime.
 - The launcher selections are static config choices; no live GPU vendor detection or per-vendor tuning is implemented. The shared preset values are the same on AMD and NVIDIA.
-- The shared screen-space ray-query shader has **not** been compiled or visually tested, and the Vulkan SPIR-V blob has not been regenerated to call the new helper. It traces against the current depth buffer only. Hardware DXR/Vulkan acceleration structures and path tracing remain unimplemented because the branch's shared RHI does not expose those interfaces.
-- Water SSR has **not** been visually tested on Direct3D 12 or Vulkan; reflection stability, smearing, edge fades and GPU cost are unverified.
+- The new path-tracing shader and updated Vulkan SPIR-V compile, but have **not** been visually tested in-game. It is screen-space reflection path tracing for selected glass/water materials only: paths miss off-screen/occluded geometry, infer bounce normals from depth, use the HDR color plane for radiance, and have no temporal accumulation or denoiser.
+- Hardware DXR/Vulkan ray-tracing pipelines and acceleration structures remain unimplemented because the branch's shared RHI does not expose those interfaces. The optional effect does not use RT cores.
+- Water SSR and screen-space path tracing have **not** been visually tested on Direct3D 12 or Vulkan; reflection stability, depth-edge artifacts and GPU cost are unverified.
 - Collision-driven ripples, splashes and wakes are **not implemented**. The current source inspection did not identify a verified water-contact event interface that can safely trigger effects; this requires additional gameplay-hook/reverse-engineering work.
 - The local asset override code has compiled but has not been exercised in-game. Model imports are limited to a single opaque rigid world mesh with one triangle-list draw, unchanged index count, and vertices inside the original bounds; it does not update collision or support skaters, cloth, transparency, or multi-material meshes.
 - No model or texture assets are supplied. No automatic upscaling or one-click conversion of the user's ISO or the ReSkate map has been implemented.
@@ -48,4 +50,4 @@ This branch is active development work, not a finished mod or a release build.
 2. Load sample user-created BMP and compatible OBJ overrides; verify fallback behavior, mip levels, mesh bounds, culling, material response, and memory on both APIs.
 3. Test water SSR in a repeatable in-game scene on both graphics APIs and capture screenshots and GPU timings.
 4. Build a rights-cleared, broad asset conversion/upscaling path; the current loader does not create upgraded models or textures.
-5. Add hardware ray tracing and path tracing only after the shared RHI and streamed geometry support those paths; they are not implemented in this fork.
+5. Add full-scene hardware ray tracing only after the shared RHI and streamed geometry support matching D3D12/Vulkan acceleration structures; the screen-space effect is not a substitute for that work.

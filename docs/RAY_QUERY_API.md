@@ -1,6 +1,6 @@
 # Screen-space ray query API
 
-The native renderer now has an HLSL ray-query API in `src/native/shaders/ray_query_screen.hlsli`. The D3D12 SSR shader calls it. Vulkan uses checked-in SPIR-V generated from the previous inlined version of the same depth ray-march algorithm; its current blob does not contain the new named helper yet.
+The native renderer has an HLSL ray-query API in `src/native/shaders/ray_query_screen.hlsli`. The D3D12 SSR and screen-space path-tracing modes call it. Vulkan's checked-in SPIR-V is regenerated from the same `ssr.hlsl` source with `tools/generate_ssr_spirv.py`.
 
 ## Interface
 
@@ -11,8 +11,10 @@ The native renderer now has an HLSL ray-query API in `src/native/shaders/ray_que
 - `SKATE_RAY_QUERY_SCREEN_EXIT`: the projected ray had no usable segment inside the viewport.
 - `SKATE_RAY_QUERY_THICKNESS_REJECT`: the ray crossed scene depth but no crossing passed the thickness test.
 
-The query projects the ray to screen space, samples the current linear-depth texture, and refines a crossing with six bisection steps. Consumers provide their own material response after a hit; SSR samples the HDR scene at the returned UV and fades at screen edges.
+The query projects the ray to screen space, samples the current linear-depth texture, and refines a crossing with six bisection steps. SSR samples the HDR scene at a hit and fades at screen edges. The optional path mode chains up to three queries, estimates secondary hit normals from depth, and samples the same HDR plane for bounce radiance.
 
 ## Limits
 
-This is a depth-buffer ray query. It sees only the current camera's visible depth, so it cannot hit off-screen geometry, objects hidden behind the nearest surface, or unrendered geometry. It is not DXR or Vulkan ray-tracing-pipeline support, does not build acceleration structures, and does not provide path tracing or global illumination. Those features need backend and streamed-geometry support that this branch's RHI does not expose. Vulkan's SPIR-V blob still needs regeneration with the helper before future HLSL changes to this API can be relied on by Vulkan.
+This is a depth-buffer ray query. It sees only the current camera's visible depth, so it cannot hit off-screen geometry, objects hidden behind the nearest surface, or unrendered geometry. The path mode is limited to selected glass and water surfaces and is not full-scene path tracing or global illumination. Neither mode is DXR or Vulkan ray-tracing-pipeline support; the renderer does not build hardware acceleration structures or use RT cores. Full-scene hardware tracing still needs backend and streamed-geometry support that this branch's shared RHI does not expose.
+
+Regenerate the Vulkan SSR blobs with DXC 1.9.2602.17 (the version recorded by the other native shader-generation tools): `python tools/generate_ssr_spirv.py --dxc <path-to-dxc>`. Add `--check` to compare without writing.

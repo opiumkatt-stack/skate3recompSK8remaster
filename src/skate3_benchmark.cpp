@@ -87,6 +87,7 @@ REXCVAR_DECLARE(bool, skate3_native_render_scene_shadows);
 REXCVAR_DECLARE(bool, skate3_native_render_scene_shadow_static_casters);
 REXCVAR_DECLARE(bool, skate3_native_render_scene_shadow_pcss);
 REXCVAR_DECLARE(bool, skate3_native_render_scene_ssr);
+REXCVAR_DECLARE(bool, skate3_native_render_scene_path_tracing);
 REXCVAR_DECLARE(bool, skate3_native_render_scene_sun_override);
 REXCVAR_DECLARE(double, skate3_native_render_scene_sun_azimuth);
 REXCVAR_DECLARE(double, skate3_native_render_scene_sun_elevation);
@@ -1369,6 +1370,7 @@ void WriteRunOutputs(const BenchmarkScript& script, const std::string& run_id,
       j << "    \"static_shadows\": " << (REXCVAR_GET(skate3_native_render_scene_shadow_static_casters) ? "true" : "false") << ",\n";
       j << "    \"pcss\": " << (REXCVAR_GET(skate3_native_render_scene_shadow_pcss) ? "true" : "false") << ",\n";
       j << "    \"ssr\": " << (REXCVAR_GET(skate3_native_render_scene_ssr) ? "true" : "false") << ",\n";
+      j << "    \"screen_space_path_tracing\": " << (REXCVAR_GET(skate3_native_render_scene_path_tracing) ? "true" : "false") << ",\n";
       j << "    \"draw_distance_scale\": " << REXCVAR_GET(skate3_draw_distance_scale) << ",\n";
       j << "    \"lod_distance_scale\": " << REXCVAR_GET(skate3_lod_distance_scale) << ",\n";
       j << "    \"stream_probe\": " << REXCVAR_GET(skate3_draw_distance_stream_probe) << ",\n";

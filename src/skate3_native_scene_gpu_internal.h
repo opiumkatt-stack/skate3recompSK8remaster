@@ -728,11 +728,12 @@ struct RendererState {
   // MSAA level the output-sized targets were built with; hot MSAA changes
   // rebuild the depth buffer and the multisample color target.
   uint32_t targets_msaa = 0;
-  // Screen-space reflections (ssr.hlsl + scene.hlsl ps_refl_gbuf): a
+  // Screen-space ray effects (ssr.hlsl + scene.hlsl ps_refl_gbuf): a
   // half-res reflection G-buffer re-rendered from the frame's reflective
   // items (env fams 5/6/13 + water), a half-res screen-space march over the
   // full-res linear depth sampling the pre-tonemap HDR plane, and a
-  // src-alpha composite back onto it between the AO pass and the HDR post
+  // optional three-bounce screen-space path mode, and a src-alpha composite
+  // back onto it between the AO pass and the HDR post
   // (so reflections tonemap/bloom like directly-visible scenery). HDR path
   // only. Post binding layout = the SSAO shape with 32 root floats + three
   // single-texture tables; the G-buffer pass runs under the MAIN layout

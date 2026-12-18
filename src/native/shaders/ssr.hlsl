@@ -37,10 +37,10 @@ cbuffer C : register(b0) {
   float4 vrow2;
   float4 p0;     // x = march steps, y = thickness (view units),
                  // z = composite intensity, w = debug mode
-  float4 p1;     // x = max ray distance (view units)
+  float4 p1;     // x = max ray distance, yz = inverse full-res size
   float4 p2;     // graphics build-up showcase: x = split position in output
                  // pixels, y/z = SSR visibility (0/1) left/right of the
-                 // split (both 1 when the showcase is off)
+                 // split (both 1 when the showcase is off), w = path mode
 };
 // Per-pass t0/t1/t2 roles (each entry uses one of the overlapping
 // declarations; the rest drop out at compile):
@@ -130,6 +130,90 @@ float GbufVisible(float gz, float sz, float signed_w, float grazing) {
   return abs(gz - sz) < eps ? 1.0f : 0.0f;
 }
 
+float PathHash(float2 p) {
+  p = frac(p * float2(123.34f, 456.21f));
+  p += dot(p, p + 45.32f);
+  return frac(p.x * p.y);
+}
+
+// Sample a narrow cone around a mirror direction. A stable per-pixel seed
+// avoids frame-to-frame shimmer without requiring a temporal history buffer.
+float3 PathSampleCone(float3 axis, float roughness, float2 seed) {
+  axis = normalize(axis);
+  float u = PathHash(seed);
+  float v = PathHash(seed + float2(17.0f, 59.0f));
+  float cos_theta = lerp(1.0f, cos(roughness), u);
+  float sin_theta = sqrt(max(0.0f, 1.0f - cos_theta * cos_theta));
+  float phi = 6.28318530718f * v;
+  float3 helper = abs(axis.z) < 0.9f ? float3(0.0f, 0.0f, 1.0f)
+                                    : float3(0.0f, 1.0f, 0.0f);
+  float3 tangent = normalize(cross(helper, axis));
+  float3 bitangent = cross(axis, tangent);
+  return normalize(axis * cos_theta +
+                   sin_theta * (tangent * cos(phi) + bitangent * sin(phi)));
+}
+
+// Experimental screen-space specular path tracing for captured glass and
+// water. The depth plane is the only geometry structure, so paths see visible
+// on-screen surfaces only. Depth-derived normals continue up to three bounces;
+// pre-tonemap HDR scene samples supply radiance at each hit. The material's
+// cube reflection remains the miss/off-screen fallback in the composite.
+float4 TraceScreenPath(float3 origin, float3 direction, float2 seed) {
+  float3 radiance = 0.0f;
+  float throughput = 1.0f;
+  float confidence = 0.0f;
+  float weight_sum = 0.0f;
+  [loop] for (int bounce = 0; bounce < 3; ++bounce) {
+    SkateScreenRay ray;
+    ray.origin_view = origin;
+    ray.direction_view = direction;
+    ray.max_distance = p1.x;
+    ray.thickness = p0.y;
+    ray.steps = clamp(p0.x, 12.0f, 32.0f);
+    ray.jitter = PathHash(seed + float2(float(bounce) * 13.0f, 7.0f));
+    SkateScreenRayHit hit = SkateTraceScreenRay(ray, proj);
+    if (hit.status != SKATE_RAY_QUERY_HIT) {
+      break;
+    }
+
+    float2 edge_distance = min(hit.uv, 1.0f - hit.uv);
+    float edge = saturate(min(edge_distance.x, edge_distance.y) * 12.0f);
+    float sample_weight = throughput * 0.55f;
+    float3 hit_color = min(tex2.SampleLevel(smp_linear, hit.uv, 0).rgb, 3.0f);
+    radiance += hit_color * sample_weight;
+    confidence += edge * sample_weight;
+    weight_sum += sample_weight;
+
+    if (bounce == 2 || edge < 0.05f) {
+      break;
+    }
+
+    float hit_depth = tex1.SampleLevel(smp_point, hit.uv, 0);
+    float3 hit_position = ViewPos(hit.uv, hit_depth);
+    float2 right_uv = hit.uv + float2(p1.y, 0.0f);
+    float2 down_uv = hit.uv + float2(0.0f, p1.z);
+    float3 right_position = ViewPos(right_uv, tex1.SampleLevel(smp_point, right_uv, 0));
+    float3 down_position = ViewPos(down_uv, tex1.SampleLevel(smp_point, down_uv, 0));
+    float3 normal_unorm = cross(right_position - hit_position,
+                                down_position - hit_position);
+    float3 hit_normal = dot(normal_unorm, normal_unorm) < 1e-6f
+                            ? -direction
+                            : normalize(normal_unorm);
+    if (dot(hit_normal, direction) > 0.0f) {
+      hit_normal = -hit_normal;
+    }
+    direction = PathSampleCone(reflect(direction, hit_normal), 0.18f,
+                               seed + float2(float(bounce) * 31.0f, 23.0f));
+    origin = hit_position + hit_normal * max(0.02f, hit_depth * 0.003f);
+    throughput *= 0.55f;
+  }
+
+  if (weight_sum <= 1e-4f) {
+    return float4(0.0f, 0.0f, 0.0f, 0.0f);
+  }
+  return float4(radiance / weight_sum, saturate(confidence / weight_sum));
+}
+
 float4 ps_march(VSOut i) : SV_Target {
   // Debug 4 (ray autopsy): color-code where each ray terminates;
   // green = G-buffer visibility rejected, blue = degenerate direction,
@@ -174,6 +258,12 @@ float4 ps_march(VSOut i) : SV_Target {
   // Lift the origin off the surface (depth-proportional) so grazing rays
   // don't re-hit their own G-buffer texel as instant self-intersections.
   P += N * (0.02f + gz * 0.004f);
+
+  if (p2.w > 0.5f) {
+    float2 seed = floor(i.pos.xy);
+    float3 path_direction = PathSampleCone(R, 0.12f, seed);
+    return TraceScreenPath(P, path_direction, seed);
+  }
 
   // Small phase jitter; the composite's confidence-weighted blur and the
   // bilinear upsample integrate it. Kept small to avoid diagonal smearing.

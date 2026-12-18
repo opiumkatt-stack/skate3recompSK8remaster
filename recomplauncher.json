@@ -202,6 +202,28 @@
             ]
         },
         {
+            "id": "screen-space-path-tracing",
+            "label": "Experimental screen-space path tracing",
+            "in": "args",
+            "help": "Optional three-bounce stochastic reflections on visible glass and water. This uses screen depth and HDR color, so it misses off-screen and hidden geometry; it does not use DXR, Vulkan RT extensions, or RT cores. Higher GPU cost and possible depth-edge artifacts.",
+            "choices": [
+                {
+                    "label": "Off (default)",
+                    "args": [
+                        "--skate3_native_render_scene_path_tracing=false"
+                    ]
+                },
+                {
+                    "label": "On (experimental)",
+                    "args": [
+                        "--skate3_native_render_scene_ssr=false",
+                        "--skate3_native_render_scene_water_ssr=false",
+                        "--skate3_native_render_scene_path_tracing=true"
+                    ]
+                }
+            ]
+        },
+        {
             "id": "asset-overrides",
             "label": "Load optional local graphics replacements",
             "in": "args",

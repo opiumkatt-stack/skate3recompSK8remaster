@@ -4,11 +4,11 @@
 
 ## Current status
 
-There is no verified public build for this fork yet. A local Windows `RelWithDebInfo` executable has compiled and linked, but it has not been launched in-game or validated on D3D12/Vulkan hardware. The requested broad model/texture upgrade and hardware ray/path tracing are also not implemented. The Releases page will remain empty until the promised feature set and a packaged build are ready to publish.
+The [v0.1.0-preview.1 source release](https://github.com/opiumkatt-stack/skate3recompSK8remaster/releases/tag/v0.1.0-preview.1) is an experimental source snapshot. It has no prebuilt executable. The local Windows `RelWithDebInfo` executable compiled and linked with D3D12/Vulkan enabled, and the SSR/path-tracing shaders compiled for D3D12 and Vulkan, but the game has not been launched in-game and image quality has not been validated. The ray effects are depth-buffer screen-space approximations, not hardware DXR/Vulkan RT. Full model/texture upgrades are not included.
 
 ## What a release will contain
 
-- Source code tagged to the exact release commit.
+- Source code tagged to the exact release commit; GitHub provides its generated source archives.
 - Platform binaries only after the platform build and startup path are verified.
 - Release notes naming the renderer changes, known issues, and tested API/GPU/driver combinations.
 - Checksums for downloadable archives.
@@ -25,4 +25,4 @@ Release archives and repository history must not contain the retail ISO, extract
 5. Record known visual issues, frame-time measurements, and tested driver versions in the release notes.
 6. Attach checksums and link the source tag.
 
-Until that checklist is met, this page is a release-status page, not a download announcement.
+The preview release is source-only and does not claim to be a tested, ready-to-play binary. Future packaged releases should meet the checklist above.
